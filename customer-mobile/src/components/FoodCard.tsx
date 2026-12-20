@@ -1,9 +1,10 @@
+import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Radius, Shadows, ThemeTokens } from "../constants/theme";
 import { useAuth } from "../context/AuthContext";
 import { CartContext } from "../context/CartContext";
-import { Radius, Shadows, ThemeTokens } from "../constants/theme";
 
 type FoodCardProps = {
   id: number;
@@ -25,6 +26,13 @@ export default function FoodCard({
   const cart = useContext(CartContext);
   const { customer } = useAuth();
   const [added, setAdded] = useState(false);
+  const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (resetTimer.current) clearTimeout(resetTimer.current);
+    };
+  }, []);
 
   const handleAddToCart = () => {
     if (!customer) {
@@ -42,17 +50,20 @@ export default function FoodCard({
     });
 
     setAdded(true);
-    setTimeout(() => setAdded(false), 2000);
+    if (resetTimer.current) clearTimeout(resetTimer.current);
+    resetTimer.current = setTimeout(() => setAdded(false), 2000);
   };
 
-  const looksLikeImageUrl = (value: string) => {
-    if (!value) return false;
-    return value.startsWith("http://") || value.startsWith("https://") || value.startsWith("/") || value.startsWith("storage/");
-  };
+  const looksLikeImageUrl = (value: string) =>
+    value.startsWith("http://") ||
+    value.startsWith("https://") ||
+    value.startsWith("/") ||
+    value.startsWith("storage/") ||
+    value.startsWith("images/");
 
   const renderProductImage = () => {
     if (!image || !looksLikeImageUrl(image)) {
-      return <Text style={styles.image}>{image || "🍽️"}</Text>;
+      return <Text style={styles.imageFallback}>{image || "🍽️"}</Text>;
     }
 
     return (
@@ -68,32 +79,41 @@ export default function FoodCard({
     <View style={styles.card}>
       {added && (
         <View style={styles.notification}>
-          <Text style={styles.notificationText}>✓ Added to Cart</Text>
+          <Ionicons name="checkmark-circle" size={16} color={ThemeTokens.onPrimary} />
+          <Text style={styles.notificationText}>Added to Cart</Text>
         </View>
       )}
 
-      <TouchableOpacity style={styles.historyButton} onPress={() => router.push("/order-history")}>
-        <Text style={styles.historyText}>🧾</Text>
-      </TouchableOpacity>
-
-      <View style={styles.imageContainer}>
-        {renderProductImage()}
-      </View>
+      <View style={styles.imageContainer}>{renderProductImage()}</View>
 
       <View style={styles.details}>
-        <Text style={styles.name}>{name}</Text>
+        <Text style={styles.name} numberOfLines={2}>
+          {name}
+        </Text>
         <Text style={styles.description} numberOfLines={2}>
           {description}
         </Text>
 
-        <View style={styles.bottomRow}>
-          <View>
-            <Text style={styles.price}>₹{price}</Text>
-            <Text style={styles.rating}>⭐ {rating}</Text>
-          </View>
+        <View style={styles.ratingRow}>
+          <Ionicons name="star" size={14} color={ThemeTokens.accent} />
+          <Text style={styles.rating}>
+            {rating} (120+ reviews)
+          </Text>
+          <Text style={styles.metaDot}>•</Text>
+          <Text style={styles.deliveryTime}>25 mins</Text>
+        </View>
 
-          <TouchableOpacity style={styles.addButton} onPress={handleAddToCart}>
-            <Text style={styles.addButtonText}>+</Text>
+        <View style={styles.bottomRow}>
+          <Text style={styles.price}>₹{price}</Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={`Add ${name} to cart`}
+            style={styles.addButton}
+            activeOpacity={0.85}
+            onPress={handleAddToCart}
+          >
+            <Ionicons name="add" size={18} color={ThemeTokens.onPrimary} />
+            <Text style={styles.addButtonText}>Add</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -104,129 +124,115 @@ export default function FoodCard({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: ThemeTokens.surface,
-    borderRadius: Radius.sm,
-    marginBottom: 16,
+    borderRadius: Radius.lg,
+    marginBottom: 14,
     padding: 12,
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "stretch",
     position: "relative",
     borderWidth: 1,
     borderColor: ThemeTokens.border,
-    borderLeftWidth: 4,
-    borderLeftColor: ThemeTokens.primary,
     ...Shadows.sm,
   },
-
   notification: {
     position: "absolute",
-    top: -8,
+    top: -10,
     left: 18,
     right: 18,
     backgroundColor: ThemeTokens.success,
     paddingVertical: 7,
     paddingHorizontal: 12,
-    borderRadius: 10,
+    borderRadius: Radius.pill,
     zIndex: 20,
+    flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
   },
-
   notificationText: {
     color: ThemeTokens.onPrimary,
     fontWeight: "700",
     fontSize: 12,
   },
-
-  historyButton: {
-    position: "absolute",
-    right: 14,
-    top: 10,
-    zIndex: 10,
-    width: 32,
-    height: 32,
-    borderRadius: Radius.xs,
-    backgroundColor: ThemeTokens.primarySoft,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  historyText: {
-    fontSize: 16,
-    color: ThemeTokens.primary,
-  },
-
   imageContainer: {
-    width: 90,
-    height: 90,
+    width: 118,
+    height: 118,
     backgroundColor: ThemeTokens.primarySoft,
-    borderRadius: Radius.xs,
+    borderRadius: Radius.md,
     justifyContent: "center",
     alignItems: "center",
     overflow: "hidden",
   },
-
   foodImage: {
     width: "100%",
     height: "100%",
-    borderRadius: Radius.xs,
   },
-
-  image: {
-    fontSize: 46,
+  imageFallback: {
+    fontSize: 44,
   },
-
   details: {
     flex: 1,
-    paddingLeft: 14,
-    justifyContent: "space-between",
+    minWidth: 0,
+    paddingLeft: 12,
   },
-
   name: {
-    fontSize: 17,
-    fontWeight: "800",
     color: ThemeTokens.text,
-    paddingRight: 26,
+    fontSize: 16,
+    fontWeight: "800",
   },
-
   description: {
-    fontSize: 12.5,
     color: ThemeTokens.textMuted,
-    marginTop: 5,
+    fontSize: 12,
     lineHeight: 17,
+    marginTop: 5,
   },
-
+  ratingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 8,
+    flexWrap: "wrap",
+  },
+  rating: {
+    color: ThemeTokens.textMuted,
+    fontSize: 11,
+    fontWeight: "600",
+    marginLeft: 4,
+  },
+  metaDot: {
+    color: ThemeTokens.textMuted,
+    fontSize: 11,
+    marginHorizontal: 4,
+  },
+  deliveryTime: {
+    color: ThemeTokens.textMuted,
+    fontSize: 11,
+  },
   bottomRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "flex-end",
-    marginTop: 10,
-  },
-
-  price: {
-    fontSize: 16,
-    fontWeight: "800",
-    color: ThemeTokens.primary,
-  },
-
-  rating: {
-    fontSize: 12,
-    color: ThemeTokens.textMuted,
-    marginTop: 4,
-    fontWeight: "600",
-  },
-
-  addButton: {
-    width: 38,
-    height: 38,
-    backgroundColor: ThemeTokens.primary,
-    borderRadius: Radius.xs,
-    justifyContent: "center",
     alignItems: "center",
+    marginTop: "auto",
+    paddingTop: 8,
   },
-
+  price: {
+    color: ThemeTokens.primary,
+    fontSize: 17,
+    fontWeight: "800",
+  },
+  addButton: {
+    height: 36,
+    minWidth: 76,
+    paddingHorizontal: 12,
+    borderRadius: Radius.sm,
+    backgroundColor: ThemeTokens.primary,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 3,
+  },
   addButtonText: {
     color: ThemeTokens.onPrimary,
-    fontSize: 26,
-    fontWeight: "700",
-    lineHeight: 28,
+    fontSize: 13,
+    fontWeight: "800",
   },
 });

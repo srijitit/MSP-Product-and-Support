@@ -1,25 +1,41 @@
+import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useContext, useEffect, useState } from "react";
+import {
+  Linking,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import FoodCard from "../../components/FoodCard";
+import { MaxContentWidth, Radius, ThemeTokens } from "../../constants/theme";
 import { CartContext } from "../../context/CartContext";
 import { deliveryStatusLabels, useOrders } from "../../context/OrderContext";
 import {
-    fetchCategories,
-    fetchProducts,
-    type CategoryItem,
-    type MenuProduct,
+  fetchCategories,
+  fetchProducts,
+  type CategoryItem,
+  type MenuProduct,
 } from "../../services/api";
 
-import {
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
-} from "react-native";
-import { Fonts, Radius, Shadows, ThemeTokens } from "../../constants/theme";
+const fallbackCategories: CategoryItem[] = [
+  { id: 1, name: "Burgers", icon: "🍔" },
+  { id: 2, name: "Biryani & Meals", icon: "🍛" },
+  { id: 3, name: "Desserts", icon: "🍰" },
+  { id: 4, name: "Drinks", icon: "🥤" },
+];
+
+const getCategoryIcon = (category: CategoryItem) => {
+  if (category.icon && category.icon.trim().length <= 3) {
+    return category.icon;
+  }
+
+  return category.name.trim().slice(0, 1).toUpperCase() || "#";
+};
 
 export default function HomeScreen() {
   const cart = useContext(CartContext);
@@ -31,24 +47,17 @@ export default function HomeScreen() {
     let isMounted = true;
 
     const loadData = async () => {
-      try {
-        const [loadedCategories, loadedProducts] = await Promise.all([
-          fetchCategories(),
-          fetchProducts(),
-        ]);
+      const [loadedCategories, loadedProducts] = await Promise.all([
+        fetchCategories(),
+        fetchProducts(),
+      ]);
 
-        if (!isMounted) return;
-
-        setCategories(loadedCategories);
-        setProducts(loadedProducts);
-      } catch {
-        if (!isMounted) return;
-        setCategories([]);
-        setProducts([]);
-      }
+      if (!isMounted) return;
+      setCategories(loadedCategories);
+      setProducts(loadedProducts);
     };
 
-    loadData();
+    void loadData();
 
     return () => {
       isMounted = false;
@@ -56,7 +65,13 @@ export default function HomeScreen() {
   }, []);
 
   const cartCount =
-    cart?.cartItems.reduce((total, item) => total + item.quantity, 0) || 0;
+    cart?.cartItems.reduce((total, item) => total + item.quantity, 0) ?? 0;
+  const visibleCategories =
+    categories.length > 0 ? categories : fallbackCategories;
+
+  const openSupport = () => {
+    void Linking.openURL("https://wa.me/917596810622");
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -65,92 +80,164 @@ export default function HomeScreen() {
         contentContainerStyle={styles.scrollContent}
       >
         <View style={styles.header}>
-          <View style={styles.headerTop}>
-            <View style={styles.contactInfo}>
+          <View style={styles.headerInner}>
+            <View style={styles.topRow}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Change delivery location"
+                style={styles.locationPill}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="location-outline" size={17} color={ThemeTokens.primary} />
+                <Text style={styles.locationText} numberOfLines={1}>
+                  Deliver to: Salt Lake, Sector V, Kolkata
+                </Text>
+                <Ionicons name="chevron-down" size={15} color={ThemeTokens.textMuted} />
+              </TouchableOpacity>
+
+              <View style={styles.headerActions}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="View order notifications"
+                  style={styles.iconButton}
+                  onPress={() => router.push("/order-status")}
+                >
+                  <Ionicons name="notifications-outline" size={21} color={ThemeTokens.primary} />
+                  <View style={styles.notificationDot} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Contact support on WhatsApp"
+                  style={styles.supportButton}
+                  onPress={openSupport}
+                >
+                  <Ionicons name="call-outline" size={17} color={ThemeTokens.primary} />
+                  <Text style={styles.supportText}>Support</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <View style={styles.brandRow}>
+              <View style={styles.logoContainer}>
+                <Image
+                  source={require("../../../assets/images/restaurant-logo.jpeg")}
+                  style={styles.logo}
+                  contentFit="cover"
+                  accessibilityLabel="MSP Products and Publishing logo"
+                />
+              </View>
+              <View style={styles.brandText}>
+                <Text style={styles.brandName}>MSP PRODUCTS &amp; PUBLISHING</Text>
+                <Text style={styles.brandTagline}>
+                  Come, Ask, Order and Celebrate
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.contactRow}>
               <Text style={styles.contactText} numberOfLines={1}>
-                Email: mspproductsandpublishing2025@gmail.com
+                mspproductsandpublishing2025@gmail.com
               </Text>
+              <Text style={styles.contactSeparator}> | </Text>
               <Text style={styles.contactText} numberOfLines={1}>
-                Contact: 7596810622 (WhatsApp only)
+                WhatsApp: 7596810622
               </Text>
             </View>
 
-            <TouchableOpacity style={styles.notificationButton} activeOpacity={0.9}>
-              <Text style={styles.notificationIcon}>🔔</Text>
-              <View style={styles.notificationDot} />
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Search food, drinks, desserts and sweets"
+              style={styles.searchContainer}
+              activeOpacity={0.9}
+              onPress={() => router.push("/(tabs)/search")}
+            >
+              <Ionicons name="search" size={21} color={ThemeTokens.textMuted} />
+              <Text style={styles.searchPlaceholder} numberOfLines={1}>
+                Search food, drinks, desserts, sweets...
+              </Text>
+              <Ionicons name="options-outline" size={20} color={ThemeTokens.textMuted} />
             </TouchableOpacity>
           </View>
+        </View>
 
-          <View style={styles.brandInfo}>
-            <View style={styles.logoContainer}>
-              <Image
-                source={require("../../../assets/images/restaurant-logo.jpeg")}
-                style={styles.logo}
-                contentFit="cover"
-                accessibilityLabel="M&P logo"
-              />
+        <View style={styles.orderCard}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="View order status"
+            style={styles.orderMain}
+            activeOpacity={0.85}
+            onPress={() => router.push("/order-status")}
+          >
+            <View style={styles.orderIcon}>
+              <Ionicons name="cube-outline" size={25} color={ThemeTokens.primary} />
             </View>
-            <View style={styles.brandText}>
-              <Text style={styles.brandName}>Products &amp; Publishing</Text>
-              <Text style={styles.brandTagline}>
-                Come, Ask, Order and Celebrate
+            <View style={styles.orderContent}>
+              <Text style={styles.orderTitle} numberOfLines={1}>
+                {latestOrder
+                  ? `Order Status: ${deliveryStatusLabels[latestOrder.status]} | Total ₹${latestOrder.total}`
+                  : "No active order yet"}
+              </Text>
+              <Text style={styles.orderSubtitle} numberOfLines={1}>
+                {latestOrder?.estimatedTime
+                  ? `Delivery details: ${latestOrder.estimatedTime}`
+                  : "Your delivery updates will appear here"}
               </Text>
             </View>
-          </View>
-
-          <Text style={styles.location} numberOfLines={1}>
-            📍 Your Location
-          </Text>
+          </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.searchContainer}
-            activeOpacity={0.9}
-            onPress={() => router.push("/search")}
+            accessibilityRole="button"
+            accessibilityLabel="View order history"
+            style={styles.reorderButton}
+            onPress={() => router.push("/order-history")}
           >
-            <Text style={styles.searchIcon}>🔍</Text>
-            <Text style={styles.searchPlaceholder}>Search food, drinks, desserts...</Text>
+            <Text style={styles.reorderText}>Reorder</Text>
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity
-          style={styles.orderStatusCard}
-          activeOpacity={0.9}
-          onPress={() => router.push("/order-status")}
-        >
-          <View style={styles.orderStatusIcon}>
-            <Text style={styles.orderStatusIconText}>📦</Text>
-          </View>
-
-          <View style={styles.orderStatusContent}>
-            <Text style={styles.orderStatusEyebrow}>
-              {latestOrder ? "Order status" : "Order status"}
-            </Text>
-            <Text style={styles.orderStatusTitle}>
-              {latestOrder
-                ? deliveryStatusLabels[latestOrder.status]
-                : "No active order yet"}
-            </Text>
-            <Text style={styles.orderStatusTotal}>
-              {latestOrder
-                ? `Total ₹${latestOrder.total}`
-                : "Your delivery updates will appear here"}
-            </Text>
-          </View>
-
-          {latestOrder && <Text style={styles.orderStatusArrow}>›</Text>}
-        </TouchableOpacity>
+        <View style={styles.categorySection}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.categoryScrollContent}
+          >
+            {visibleCategories.map((category) => (
+              <TouchableOpacity
+                key={category.id || category.name}
+                accessibilityRole="button"
+                accessibilityLabel={`Browse ${category.name}`}
+                style={styles.categoryChip}
+                activeOpacity={0.85}
+                onPress={() => router.push("/(tabs)/search")}
+              >
+                <Text style={styles.categoryIcon}>{getCategoryIcon(category)}</Text>
+                <Text style={styles.categoryName} numberOfLines={1}>
+                  {category.name}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
 
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Popular Near You</Text>
-            <TouchableOpacity>
-              <Text style={styles.seeAll}>See All</Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="See all popular products"
+              onPress={() => router.push("/(tabs)/search")}
+            >
+              <View style={styles.seeAllRow}>
+                <Text style={styles.seeAll}>See All</Text>
+                <Ionicons name="arrow-forward" size={16} color={ThemeTokens.primary} />
+              </View>
             </TouchableOpacity>
           </View>
 
           {products.length === 0 ? (
             <View style={styles.emptyState}>
-              <Text style={styles.emptyStateText}>No products available</Text>
+              <Ionicons name="restaurant-outline" size={34} color={ThemeTokens.primary} />
+              <Text style={styles.emptyStateText}>No products available right now</Text>
             </View>
           ) : (
             products.map((product) => (
@@ -158,57 +245,30 @@ export default function HomeScreen() {
                 key={product.id}
                 id={product.id}
                 name={product.name}
-                description={
-                  typeof product.description === "string" ? product.description : "Fresh and tasty"
-                }
+                description={product.description || "Fresh and tasty"}
                 price={String(product.price)}
-                image={String(product.image ?? "🍽️")}
+                image={String(product.image ?? "")}
                 rating={String(product.rating ?? "4.5")}
               />
             ))
           )}
         </View>
 
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Categories</Text>
-            <TouchableOpacity>
-              <Text style={styles.seeAll}>See All</Text>
-            </TouchableOpacity>
-          </View>
-
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.categoryScrollContent}
-          >
-            {categories.map((category) => {
-              const categoryLabel =
-                typeof category.icon === "string" && category.icon.trim() && category.icon.length <= 3
-                  ? category.icon
-                  : category.name?.slice(0, 1).toUpperCase() || "#";
-
-              return (
-                <TouchableOpacity key={category.id} style={styles.categoryCard} activeOpacity={0.9}>
-                  <View style={styles.categoryIconContainer}>
-                    <Text style={styles.categoryIcon}>{categoryLabel}</Text>
-                  </View>
-                  <Text style={styles.categoryName} numberOfLines={1} ellipsizeMode="tail">
-                    {category.name}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        </View>
-
         {cartCount > 0 && (
-          <View style={styles.cartInfo}>
-            <Text style={styles.cartInfoText}>🛒 {cartCount} item{cartCount > 1 ? "s" : ""} added to cart</Text>
-          </View>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={`View cart with ${cartCount} items`}
+            style={styles.cartInfo}
+            onPress={() => router.push("/(tabs)/cart")}
+          >
+            <Ionicons name="cart-outline" size={18} color={ThemeTokens.primary} />
+            <Text style={styles.cartInfoText}>
+              {cartCount} item{cartCount > 1 ? "s" : ""} added to cart
+            </Text>
+          </TouchableOpacity>
         )}
 
-        <View style={{ height: 24 }} />
+        <View style={styles.bottomSpacer} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -219,356 +279,292 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: ThemeTokens.background,
   },
-
   scrollContent: {
-    paddingBottom: 30,
+    paddingBottom: 24,
   },
-
   header: {
     backgroundColor: ThemeTokens.surface,
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 24,
-    borderBottomWidth: 3,
-    borderBottomColor: ThemeTokens.primary,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 18,
+    borderBottomWidth: 1,
+    borderBottomColor: ThemeTokens.border,
   },
-
-  headerTop: {
+  headerInner: {
+    width: "100%",
+    maxWidth: MaxContentWidth,
+    alignSelf: "center",
+  },
+  topRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
   },
-
-  contactInfo: {
+  locationPill: {
     flex: 1,
     minWidth: 0,
-    gap: 4,
-  },
-
-  contactText: {
-    color: ThemeTokens.secondary,
-    fontSize: 10,
-    fontWeight: "600",
-  },
-
-  brandInfo: {
+    height: 38,
+    paddingHorizontal: 10,
+    borderRadius: Radius.pill,
+    backgroundColor: ThemeTokens.primarySoft,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 5,
+  },
+  locationText: {
+    flex: 1,
+    color: ThemeTokens.text,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  iconButton: {
+    width: 38,
+    height: 38,
+    borderRadius: Radius.pill,
+    backgroundColor: ThemeTokens.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  notificationDot: {
+    position: "absolute",
+    right: 7,
+    top: 6,
+    width: 7,
+    height: 7,
+    borderRadius: 999,
+    backgroundColor: ThemeTokens.primary,
+  },
+  supportButton: {
+    height: 38,
+    paddingHorizontal: 10,
+    borderRadius: Radius.pill,
+    backgroundColor: ThemeTokens.primarySoft,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  supportText: {
+    color: ThemeTokens.primary,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  brandRow: {
+    flexDirection: "row",
+    alignItems: "center",
     marginTop: 16,
+    gap: 12,
   },
-
   logoContainer: {
-    width: 112,
-    height: 78,
-    borderRadius: Radius.xs,
-    backgroundColor: ThemeTokens.surface,
+    width: 58,
+    height: 58,
+    borderRadius: Radius.md,
     overflow: "hidden",
-    borderWidth: 1,
-    borderColor: ThemeTokens.border,
+    backgroundColor: ThemeTokens.surface,
   },
-
   logo: {
     width: "100%",
     height: "100%",
   },
-
   brandText: {
     flex: 1,
-    minWidth: 0,
   },
-
   brandName: {
-    color: ThemeTokens.secondary,
-    fontFamily: Fonts.serif,
-    fontSize: 24,
+    color: ThemeTokens.primary,
+    fontFamily: "PlayfairDisplay_700Bold",
+    fontSize: 18,
     fontWeight: "700",
+    letterSpacing: 0.15,
   },
-
-  location: {
+  brandTagline: {
     color: ThemeTokens.secondary,
-    fontSize: 13,
-    fontWeight: "700",
+    fontFamily: "PlayfairDisplay_600SemiBold_Italic",
+    fontSize: 12,
+    fontStyle: "italic",
+    fontWeight: "600",
+    marginTop: 3,
+  },
+  contactRow: {
+    flexDirection: "row",
+    alignItems: "center",
     marginTop: 12,
   },
-
-  brandTagline: {
-    color: ThemeTokens.primary,
-    fontSize: 11,
-    fontStyle: "italic",
-    fontWeight: "700",
-    marginTop: 5,
+  contactText: {
+    flexShrink: 1,
+    color: ThemeTokens.textMuted,
+    fontSize: 10,
   },
-
-  notificationButton: {
-    width: 42,
-    height: 42,
-    backgroundColor: ThemeTokens.primarySoft,
-    borderRadius: Radius.xs,
-    justifyContent: "center",
-    alignItems: "center",
-    position: "relative",
+  contactSeparator: {
+    color: ThemeTokens.textMuted,
+    fontSize: 10,
   },
-
-  notificationIcon: {
-    fontSize: 19,
-  },
-
-  notificationDot: {
-    width: 9,
-    height: 9,
-    backgroundColor: ThemeTokens.surface,
-    borderRadius: 999,
-    position: "absolute",
-    top: 8,
-    right: 8,
-  },
-
   searchContainer: {
-    height: 52,
-    backgroundColor: ThemeTokens.surface,
-    borderRadius: Radius.sm,
-    marginTop: 18,
-    flexDirection: "row",
-    alignItems: "center",
+    height: 50,
+    marginTop: 14,
     paddingHorizontal: 14,
+    borderRadius: Radius.pill,
     borderWidth: 1,
     borderColor: ThemeTokens.border,
+    backgroundColor: ThemeTokens.surface,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
   },
-
-  searchIcon: {
-    fontSize: 18,
-    marginRight: 10,
-  },
-
   searchPlaceholder: {
     flex: 1,
-    fontSize: 14,
     color: ThemeTokens.textMuted,
+    fontSize: 13,
   },
-
-  orderStatusCard: {
-    backgroundColor: ThemeTokens.surface,
-    marginHorizontal: 20,
-    marginTop: 18,
-    padding: 14,
-    borderRadius: Radius.sm,
-    flexDirection: "row",
-    alignItems: "center",
+  orderCard: {
+    alignSelf: "stretch",
+    maxWidth: MaxContentWidth,
+    marginHorizontal: 16,
+    marginTop: 16,
+    padding: 12,
+    borderRadius: Radius.md,
     borderWidth: 1,
     borderColor: ThemeTokens.border,
-    borderLeftWidth: 4,
-    borderLeftColor: ThemeTokens.accent,
-  },
-
-  orderStatusIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: Radius.xs,
-    backgroundColor: ThemeTokens.primarySoft,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  orderStatusIconText: {
-    fontSize: 22,
-  },
-
-  orderStatusContent: {
-    flex: 1,
-    marginLeft: 12,
-  },
-
-  orderStatusEyebrow: {
-    color: ThemeTokens.textMuted,
-    fontSize: 11,
-    fontWeight: "700",
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
-  },
-
-  orderStatusTitle: {
-    color: ThemeTokens.text,
-    fontSize: 16,
-    fontWeight: "800",
-    marginTop: 3,
-  },
-
-  orderStatusTotal: {
-    color: ThemeTokens.textMuted,
-    fontSize: 12,
-    marginTop: 3,
-  },
-
-  orderStatusArrow: {
-    color: ThemeTokens.primary,
-    fontSize: 28,
-    lineHeight: 30,
-    marginLeft: 8,
-  },
-
-  promoCard: {
-    backgroundColor: ThemeTokens.secondary,
-    borderRadius: Radius.xl,
-    marginHorizontal: 20,
-    marginTop: 22,
-    padding: 18,
+    backgroundColor: ThemeTokens.surface,
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.15,
-    shadowRadius: 18,
-    elevation: 6,
   },
-
-  promoTextWrap: {
+  orderMain: {
     flex: 1,
-    paddingRight: 10,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
   },
-
-  promoBadge: {
-    color: ThemeTokens.accent,
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 0.8,
+  orderIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: Radius.sm,
+    backgroundColor: ThemeTokens.primarySoft,
+    alignItems: "center",
+    justifyContent: "center",
   },
-
-  promoTitle: {
-    color: ThemeTokens.onPrimary,
-    fontSize: 28,
-    fontWeight: "800",
-    marginTop: 8,
-    letterSpacing: -0.5,
+  orderContent: {
+    flex: 1,
+    minWidth: 0,
+    marginLeft: 10,
   },
-
-  promoText: {
-    color: ThemeTokens.onPrimary,
+  orderTitle: {
+    color: ThemeTokens.text,
     fontSize: 13,
+    fontWeight: "800",
+  },
+  orderSubtitle: {
+    color: ThemeTokens.textMuted,
+    fontSize: 11,
     marginTop: 4,
   },
-
-  promoButton: {
-    backgroundColor: ThemeTokens.primary,
-    alignSelf: "flex-start",
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+  reorderButton: {
+    height: 36,
+    paddingHorizontal: 13,
     borderRadius: Radius.sm,
-    marginTop: 14,
-  },
-
-  promoButtonText: {
-    color: ThemeTokens.onPrimary,
-    fontWeight: "700",
-    fontSize: 12,
-  },
-
-  promoImageWrap: {
-    width: 74,
-    height: 74,
-    borderRadius: Radius.md,
-    backgroundColor: "rgba(255,255,255,0.08)",
-    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: ThemeTokens.border,
+    backgroundColor: ThemeTokens.surface,
     alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 8,
   },
-
-  promoImage: {
-    fontSize: 44,
+  reorderText: {
+    color: ThemeTokens.text,
+    fontSize: 12,
+    fontWeight: "700",
   },
-
+  categorySection: {
+    marginTop: 18,
+  },
+  categoryScrollContent: {
+    paddingHorizontal: 16,
+    gap: 8,
+  },
+  categoryChip: {
+    height: 38,
+    paddingHorizontal: 12,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    borderColor: ThemeTokens.border,
+    backgroundColor: ThemeTokens.surface,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  categoryIcon: {
+    fontSize: 16,
+  },
+  categoryName: {
+    color: ThemeTokens.text,
+    fontSize: 12,
+    fontWeight: "700",
+  },
   section: {
-    marginTop: 28,
-    paddingHorizontal: 20,
+    width: "100%",
+    maxWidth: MaxContentWidth,
+    alignSelf: "center",
+    marginTop: 22,
+    paddingHorizontal: 16,
   },
-
   sectionHeader: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 14,
+    justifyContent: "space-between",
+    marginBottom: 12,
   },
-
   sectionTitle: {
-    fontFamily: Fonts.serif,
-    fontSize: 22,
-    fontWeight: "700",
-    color: ThemeTokens.text,
+    color: ThemeTokens.primary,
+    fontSize: 21,
+    fontWeight: "800",
   },
-
+  seeAllRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
   seeAll: {
     color: ThemeTokens.primary,
     fontSize: 13,
     fontWeight: "700",
   },
-
-  categoryScrollContent: {
-    paddingRight: 20,
-  },
-
-  categoryCard: {
-    width: 84,
-    marginRight: 12,
-    alignItems: "center",
-    paddingVertical: 8,
-    borderRadius: Radius.xs,
-    overflow: "hidden",
-  },
-
-  categoryIconContainer: {
-    width: 54,
-    height: 54,
-    backgroundColor: ThemeTokens.surface,
-    borderRadius: Radius.xs,
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: ThemeTokens.border,
-  },
-
-  categoryIcon: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: ThemeTokens.primary,
-  },
-
-  categoryName: {
-    marginTop: 8,
-    fontSize: 11,
-    fontWeight: "700",
-    color: ThemeTokens.text,
-    textAlign: "center",
-    width: "100%",
-  },
-
   emptyState: {
-    backgroundColor: ThemeTokens.surface,
-    borderRadius: Radius.sm,
+    minHeight: 120,
+    borderRadius: Radius.md,
     borderWidth: 1,
     borderColor: ThemeTokens.border,
-    paddingVertical: 24,
+    backgroundColor: ThemeTokens.surface,
     alignItems: "center",
     justifyContent: "center",
+    gap: 8,
   },
-
   emptyStateText: {
     color: ThemeTokens.textMuted,
-    fontSize: 14,
-    fontWeight: "600",
+    fontSize: 13,
   },
-
   cartInfo: {
+    alignSelf: "stretch",
+    maxWidth: MaxContentWidth,
+    marginHorizontal: 16,
+    marginTop: 12,
+    paddingVertical: 11,
+    borderRadius: Radius.md,
     backgroundColor: ThemeTokens.primarySoft,
-    marginHorizontal: 20,
-    marginTop: 18,
-    padding: 12,
-    borderRadius: Radius.sm,
+    flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
   },
-
   cartInfoText: {
     color: ThemeTokens.primary,
-    fontWeight: "700",
     fontSize: 13,
+    fontWeight: "700",
+  },
+  bottomSpacer: {
+    height: 24,
   },
 });
