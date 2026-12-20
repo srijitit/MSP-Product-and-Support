@@ -1,0 +1,13 @@
+npx expo start -c
+
+Sure 👍 Use this project passcode:
+
+🔑 MARG-FOOD-2026
+
+When you return, write:
+
+MARG-FOOD-2026 continue
+
+And optionally add:
+
+React Native + Expo restaurant customer app, currently completed Home, Cart, quantity controls, cart badge, and bottom tab navigation.

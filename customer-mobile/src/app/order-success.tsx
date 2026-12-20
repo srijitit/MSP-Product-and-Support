@@ -1,0 +1,110 @@
+import { router, useLocalSearchParams } from "expo-router";
+import {
+    SafeAreaView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
+} from "react-native";
+import { deliveryStatusLabels, useOrders } from "../context/OrderContext";
+import { Radius, Shadows, ThemeTokens } from "../constants/theme";
+
+export default function OrderSuccessScreen() {
+  const params = useLocalSearchParams<{ total?: string }>();
+  const total = Number(params.total ?? 0);
+  const { latestOrder } = useOrders();
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <View style={styles.card}>
+        <Text style={styles.badge}>✅</Text>
+        <Text style={styles.title}>Order placed successfully</Text>
+        <Text style={styles.subtitle}>
+          {latestOrder
+            ? deliveryStatusLabels[latestOrder.status]
+            : "Your order has been received by the kitchen."}
+        </Text>
+
+        <View style={styles.amountBox}>
+          <Text style={styles.amountLabel}>Total paid</Text>
+          <Text style={styles.amountValue}>₹{Number.isFinite(total) ? total : 0}</Text>
+        </View>
+
+        <TouchableOpacity
+          style={styles.button}
+          onPress={() => router.replace("/(tabs)")}
+        >
+          <Text style={styles.buttonText}>Back to Menu</Text>
+        </TouchableOpacity>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: ThemeTokens.background,
+    justifyContent: "center",
+    paddingHorizontal: 24,
+  },
+  card: {
+    backgroundColor: ThemeTokens.surface,
+    borderRadius: Radius.xl,
+    padding: 24,
+    alignItems: "center",
+    ...Shadows.lg,
+  },
+  badge: {
+    fontSize: 56,
+    marginBottom: 12,
+  },
+  title: {
+    fontSize: 26,
+    fontWeight: "800",
+    color: ThemeTokens.text,
+    textAlign: "center",
+  },
+  subtitle: {
+    fontSize: 14,
+    color: ThemeTokens.textMuted,
+    textAlign: "center",
+    marginTop: 10,
+    lineHeight: 22,
+  },
+  amountBox: {
+    width: "100%",
+    backgroundColor: ThemeTokens.primarySoft,
+    borderRadius: Radius.md,
+    padding: 18,
+    marginTop: 24,
+    alignItems: "center",
+  },
+  amountLabel: {
+    color: ThemeTokens.textMuted,
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+  },
+  amountValue: {
+    color: ThemeTokens.primary,
+    fontSize: 30,
+    fontWeight: "800",
+    marginTop: 6,
+  },
+  button: {
+    backgroundColor: ThemeTokens.primary,
+    width: "100%",
+    height: 52,
+    borderRadius: Radius.md,
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 24,
+  },
+  buttonText: {
+    color: ThemeTokens.onPrimary,
+    fontSize: 16,
+    fontWeight: "800",
+  },
+});
