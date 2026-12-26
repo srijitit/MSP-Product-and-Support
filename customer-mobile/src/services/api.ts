@@ -1,6 +1,6 @@
 import { Platform } from "react-native";
 
-const API_BASE_URL =
+export const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_URL ??
   (Platform.OS === "android"
     ? "http://10.0.2.2:8000/api"
@@ -151,15 +151,104 @@ export type CategoryItem = {
   icon?: string;
 };
 
+export type MenuVariant = {
+  id: string;
+  name: string;
+  price: number;
+  priceIsAdjustment?: boolean;
+};
+
+export type MenuAddOn = {
+  id: string;
+  name: string;
+  price: number;
+};
+
 export type MenuProduct = {
   id: number;
   name: string;
+  name_bengali?: string;
   description?: string;
+  description_bengali?: string;
   price: number | string;
   image?: string;
   rating?: number | string;
   category_id?: number;
   category_name?: string;
+  variants?: MenuVariant[];
+  addOns?: MenuAddOn[];
+};
+
+const normalizeMenuVariants = (value: unknown): MenuVariant[] => {
+  if (!Array.isArray(value)) return [];
+
+  return value
+    .filter(
+      (item): item is Record<string, unknown> =>
+        Boolean(item) && typeof item === "object"
+    )
+    .map((variant) => {
+      const name = getStringValue(variant, [
+        "name",
+        "title",
+        "label",
+        "portion",
+        "size",
+      ]);
+      const adjustment = getNumberValue(
+        variant,
+        ["price_adjustment", "additional_price", "extra_price"],
+        Number.NaN
+      );
+
+      return {
+        id: getStringValue(
+          variant,
+          ["id", "variant_id", "code"],
+          name
+        ),
+        name,
+        price: Number.isNaN(adjustment)
+          ? getNumberValue(variant, [
+              "price",
+              "variant_price",
+              "full_price",
+              "amount",
+            ])
+          : adjustment,
+        priceIsAdjustment: !Number.isNaN(adjustment),
+      };
+    })
+    .filter((variant) => variant.name.trim() !== "");
+};
+
+const normalizeMenuAddOns = (value: unknown): MenuAddOn[] => {
+  if (!Array.isArray(value)) return [];
+
+  return value
+    .filter(
+      (item): item is Record<string, unknown> =>
+        Boolean(item) && typeof item === "object"
+    )
+    .map((addOn) => {
+      const name = getStringValue(addOn, ["name", "title", "label"]);
+
+      return {
+        id: getStringValue(
+          addOn,
+          ["id", "addon_id", "add_on_id", "code"],
+          name
+        ),
+        name,
+        price: getNumberValue(addOn, [
+          "price",
+          "additional_price",
+          "extra_price",
+          "amount",
+        ]),
+      };
+    })
+    .filter((addOn) => addOn.name.trim() !== "");
 };
 
 
@@ -205,7 +294,7 @@ export const fetchCategories = async (): Promise<CategoryItem[]> => {
       .filter((category) => category.name && category.name.trim() !== "") as CategoryItem[];
   } catch (error) {
     console.warn("Failed to load categories:", error);
-    return [];
+    throw error;
   }
 };
 
@@ -222,8 +311,6 @@ export const fetchProducts = async (): Promise<MenuProduct[]> => {
     ]);
 
     const items = normalizeArray(payload, "products");
-
-    console.log("Laravel products payload:", payload);
 
     return items
       .map((item) => {
@@ -250,6 +337,16 @@ export const fetchProducts = async (): Promise<MenuProduct[]> => {
           "menu_name",
         ]);
 
+        const bengaliProductName = getStringValue(product, [
+          "name_bn",
+          "name_bengali",
+          "name_bangla",
+          "bengali_name",
+          "bangla_name",
+          "dish_name_bn",
+          "title_bn",
+        ]);
+
         const categoryName = getStringValue(product, [
           "category_name",
           "category",
@@ -267,20 +364,46 @@ export const fetchProducts = async (): Promise<MenuProduct[]> => {
           "content",
         ]);
 
+        const bengaliDescription = getStringValue(product, [
+          "description_bn",
+          "description_bengali",
+          "description_bangla",
+          "bengali_description",
+          "bangla_description",
+          "details_bn",
+          "short_description_bn",
+        ]);
+        const variants = normalizeMenuVariants(
+          product.variants ??
+          product.portion_variants ??
+          product.portions ??
+          product.sizes
+        );
+        const addOns = normalizeMenuAddOns(
+          product.add_ons ??
+          product.addons ??
+          product.optional_addons ??
+          product.extras
+        );
+
         return {
           id: getNumberValue(product, ["id", "product_id", "food_id", "menu_id"]),
           name: productName,
+          name_bengali: bengaliProductName || undefined,
           description: description || "Fresh and tasty",
+          description_bengali: bengaliDescription || undefined,
           price: getNumberValue(product, ["price", "amount", "unit_price", "total_price"]),
           image: imageValue || "",
           rating: getNumberValue(product, ["rating", "avg_rating"], 4.5),
           category_id: getNumberValue(product, ["category_id", "categoryId", "type_id"], 0),
           category_name: categoryName || undefined,
+          variants,
+          addOns,
         };
       })
       .filter((product) => product.name && product.name.trim() !== "") as MenuProduct[];
   } catch (error) {
     console.warn("Failed to load products:", error);
-    return [];
+    throw error;
   }
 };

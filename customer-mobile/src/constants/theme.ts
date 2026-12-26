@@ -6,21 +6,9 @@
 import '@/global.css';
 
 import { Platform } from 'react-native';
+import { brandConfig } from './brand';
 
-export const ThemeTokens = {
-  primary: '#B7102E',
-  primarySoft: '#FFF0F2',
-  secondary: '#7A1F2C',
-  accent: '#F2B01A',
-  background: '#FFF7F1',
-  surface: '#FFFFFF',
-  border: '#E8DED5',
-  text: '#222222',
-  textMuted: '#706B67',
-  onPrimary: '#FFFFFF',
-  success: '#22C55E',
-  danger: '#D93B3B',
-} as const;
+export const ThemeTokens = brandConfig.colors;
 
 export const Colors = {
   light: {

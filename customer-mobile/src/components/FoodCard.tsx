@@ -1,10 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useContext, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Radius, Shadows, ThemeTokens } from "../constants/theme";
 import { useAuth } from "../context/AuthContext";
-import { CartContext } from "../context/CartContext";
+import type { MenuAddOn, MenuVariant } from "../services/api";
+import ItemCustomizationModal from "./ItemCustomizationModal";
 
 type FoodCardProps = {
   id: number;
@@ -13,6 +14,8 @@ type FoodCardProps = {
   price: string;
   image: string;
   rating: string;
+  variants?: MenuVariant[];
+  addOns?: MenuAddOn[];
 };
 
 export default function FoodCard({
@@ -22,10 +25,12 @@ export default function FoodCard({
   price,
   image,
   rating,
+  variants,
+  addOns,
 }: FoodCardProps) {
-  const cart = useContext(CartContext);
   const { customer } = useAuth();
   const [added, setAdded] = useState(false);
+  const [customizationVisible, setCustomizationVisible] = useState(false);
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -34,21 +39,16 @@ export default function FoodCard({
     };
   }, []);
 
-  const handleAddToCart = () => {
+  const handleOpenCustomization = () => {
     if (!customer) {
       router.push("/(tabs)/profile");
       return;
     }
 
-    if (!cart) return;
+    setCustomizationVisible(true);
+  };
 
-    cart.addToCart({
-      id,
-      name,
-      price: Number(price),
-      image,
-    });
-
+  const handleAdded = () => {
     setAdded(true);
     if (resetTimer.current) clearTimeout(resetTimer.current);
     resetTimer.current = setTimeout(() => setAdded(false), 2000);
@@ -76,7 +76,8 @@ export default function FoodCard({
   };
 
   return (
-    <View style={styles.card}>
+    <>
+      <View style={styles.card}>
       {added && (
         <View style={styles.notification}>
           <Ionicons name="checkmark-circle" size={16} color={ThemeTokens.onPrimary} />
@@ -110,14 +111,27 @@ export default function FoodCard({
             accessibilityLabel={`Add ${name} to cart`}
             style={styles.addButton}
             activeOpacity={0.85}
-            onPress={handleAddToCart}
+            onPress={handleOpenCustomization}
           >
             <Ionicons name="add" size={18} color={ThemeTokens.onPrimary} />
-            <Text style={styles.addButtonText}>Add</Text>
+            <Text style={styles.addButtonText}>Customize</Text>
           </TouchableOpacity>
         </View>
       </View>
-    </View>
+      </View>
+
+      <ItemCustomizationModal
+        visible={customizationVisible}
+        id={id}
+        name={name}
+        price={Number(price)}
+        image={image}
+        variants={variants}
+        addOns={addOns}
+        onClose={() => setCustomizationVisible(false)}
+        onAdded={handleAdded}
+      />
+    </>
   );
 }
 

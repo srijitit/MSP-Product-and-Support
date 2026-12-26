@@ -11,6 +11,7 @@ type CreateOrderInput = {
   customerName: string;
   phone?: string;
   address: string;
+  landmark?: string;
   items: FoodItem[];
 };
 
@@ -50,7 +51,7 @@ const normalizeOrderPayload = (payload: unknown, expectedId?: number): CreatedOr
   }
 
   const record = payload as Record<string, unknown>;
-  const possibleCandidates: Array<Record<string, unknown> | undefined> = [
+  const possibleCandidates: (Record<string, unknown> | undefined)[] = [
     record.order as Record<string, unknown> | undefined,
     record.data as Record<string, unknown> | undefined,
     record.result as Record<string, unknown> | undefined,
@@ -270,10 +271,18 @@ export async function createCustomerOrder(input: CreateOrderInput): Promise<Crea
       customer_name: input.customerName,
       phone: input.phone ?? "",
       delivery_address: input.address,
+      landmark: input.landmark ?? "",
       items: input.items.map((item) => ({
         menu_id: item.id,
         quantity: item.quantity,
         price: item.price,
+        customization: item.configuration
+          ? {
+              variant: item.configuration.variant,
+              add_ons: item.configuration.addOns,
+            }
+          : undefined,
+        special_instructions: item.notes ?? "",
       })),
     }),
   });

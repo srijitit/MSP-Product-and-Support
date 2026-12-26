@@ -13,26 +13,12 @@ import {
 import { useAuth } from "../../context/AuthContext";
 import { deliveryStatusLabels, useOrders } from "../../context/OrderContext";
 import { loginCustomer, registerCustomer } from "../../services/auth";
+import {
+    customerLoginSchema,
+    customerRegistrationSchema,
+    type ProfileFormValues,
+} from "../../services/auth-validation";
 import { Radius, Shadows, ThemeTokens } from "../../constants/theme";
-
-const validateEmail = (value: string) => /\S+@\S+\.\S+/.test(value);
-
-const validatePassword = (value: string) => {
-  if (!value.trim()) return "Password is required.";
-  if (value.length < 8) return "Password must be at least 8 characters long.";
-  if (!/[A-Z]/.test(value)) return "Password must contain at least one uppercase letter.";
-  if (!/[a-z]/.test(value)) return "Password must contain at least one lowercase letter.";
-  if (!/[0-9]/.test(value)) return "Password must contain at least one number.";
-  if (!/[^A-Za-z0-9]/.test(value)) return "Password must contain at least one special character.";
-  return "";
-};
-
-const validatePhone = (value: string) => {
-  const digits = value.replace(/\D/g, "");
-  if (!value.trim()) return "";
-  if (digits.length !== 10) return "Phone number must be exactly 10 digits.";
-  return "";
-};
 
 const emptyErrors = {
   name: "",
@@ -75,7 +61,7 @@ export default function ProfileScreen() {
   const [loading, setLoading] = useState(false);
   const { customer, signIn, signOut } = useAuth();
   const { latestOrder } = useOrders();
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<ProfileFormValues>({
     name: "",
     email: "",
     phone: "",
@@ -85,77 +71,49 @@ export default function ProfileScreen() {
   const [errors, setErrors] = useState({ ...emptyErrors });
 
   const handleChange = (key: keyof typeof form, value: string) => {
-    setForm((current) => ({ ...current, [key]: value }));
+    const nextForm = { ...form, [key]: value };
+    setForm(nextForm);
 
-    if (key === "email") {
-      setErrors((current) => ({
-        ...current,
-        email: value.trim() && !validateEmail(value) ? "Please enter a valid email address." : "",
-      }));
-    }
+    const schema = isLoginMode
+      ? customerLoginSchema
+      : customerRegistrationSchema;
+    const parsed = schema.safeParse(nextForm);
+    const issue = parsed.success
+      ? undefined
+      : parsed.error.issues.find(
+          (candidate) => candidate.path[0] === key
+        );
 
-    if (key === "password") {
-      setErrors((current) => ({
-        ...current,
-        password: validatePassword(value),
-      }));
-    }
-
-    if (key === "name" && !isLoginMode) {
-      setErrors((current) => ({
-        ...current,
-        name: value.trim() ? "" : "Name is required for signup.",
-      }));
-    }
-
-    if (key === "phone" && !isLoginMode) {
-      setErrors((current) => ({
-        ...current,
-        phone: validatePhone(value),
-      }));
-    }
-
-    if (key === "address" && !isLoginMode) {
-      setErrors((current) => ({
-        ...current,
-        address: value.trim() ? "" : "Address is required.",
-      }));
-    }
+    setErrors((current) => ({
+      ...current,
+      [key]: issue?.message ?? "",
+    }));
   };
 
   const validateForm = () => {
     const nextErrors = { ...emptyErrors };
-    const email = form.email.trim();
-    const password = form.password;
+    const schema = isLoginMode
+      ? customerLoginSchema
+      : customerRegistrationSchema;
+    const parsed = schema.safeParse(form);
 
-    if (!email) {
-      nextErrors.email = "Email is required.";
-    } else if (!validateEmail(email)) {
-      nextErrors.email = "Please enter a valid email address.";
-    }
-
-    const passwordError = validatePassword(password);
-    if (passwordError) {
-      nextErrors.password = passwordError;
-    }
-
-    if (!isLoginMode && !form.address.trim()) {
-      nextErrors.address = "Address is required.";
-    }
-
-    if (!isLoginMode) {
-      if (!form.name.trim()) {
-        nextErrors.name = "Name is required for signup.";
-      }
-
-      const phoneError = validatePhone(form.phone);
-      if (phoneError) {
-        nextErrors.phone = phoneError;
-      }
+    if (!parsed.success) {
+      parsed.error.issues.forEach((issue) => {
+        const field = issue.path[0];
+        if (
+          field === "name" ||
+          field === "email" ||
+          field === "phone" ||
+          field === "address" ||
+          field === "password"
+        ) {
+          nextErrors[field] = issue.message;
+        }
+      });
     }
 
     setErrors(nextErrors);
-    return !Object.values(nextErrors).some(Boolean);
+    return parsed.success;
   };
 
   const handleSubmit = async () => {

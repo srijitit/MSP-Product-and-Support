@@ -1,9 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   Linking,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -12,6 +14,8 @@ import {
   View,
 } from "react-native";
 import FoodCard from "../../components/FoodCard";
+import { brandConfig } from "../../constants/brand";
+import { MenuSkeleton } from "../../components/SkeletonLoader";
 import { MaxContentWidth, Radius, ThemeTokens } from "../../constants/theme";
 import { CartContext } from "../../context/CartContext";
 import { deliveryStatusLabels, useOrders } from "../../context/OrderContext";
@@ -42,19 +46,40 @@ export default function HomeScreen() {
   const { latestOrder } = useOrders();
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [products, setProducts] = useState<MenuProduct[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+  const [activeCategoryName, setActiveCategoryName] = useState<string | null>(null);
+  const scrollViewRef = useRef<ScrollView>(null);
+  const categoryHeaderHeight = useRef(0);
+  const sectionPositions = useRef(new Map<string, number>());
 
   useEffect(() => {
     let isMounted = true;
 
     const loadData = async () => {
-      const [loadedCategories, loadedProducts] = await Promise.all([
-        fetchCategories(),
-        fetchProducts(),
-      ]);
+      try {
+        const [loadedCategories, loadedProducts] = await Promise.all([
+          fetchCategories(),
+          fetchProducts(),
+        ]);
 
-      if (!isMounted) return;
-      setCategories(loadedCategories);
-      setProducts(loadedProducts);
+        if (!isMounted) return;
+        setCategories(loadedCategories);
+        setProducts(loadedProducts);
+        setError(null);
+      } catch (loadError) {
+        if (!isMounted) return;
+        setCategories([]);
+        setProducts([]);
+        setError(
+          loadError instanceof Error
+            ? loadError.message
+            : "Unable to load the menu."
+        );
+      } finally {
+        if (isMounted) setLoading(false);
+      }
     };
 
     void loadData();
@@ -62,12 +87,103 @@ export default function HomeScreen() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [reloadToken]);
+
+  const handleRetry = () => {
+    setLoading(true);
+    setError(null);
+    setReloadToken((current) => current + 1);
+  };
 
   const cartCount =
     cart?.cartItems.reduce((total, item) => total + item.quantity, 0) ?? 0;
-  const visibleCategories =
-    categories.length > 0 ? categories : fallbackCategories;
+  const cartSubtotal =
+    cart?.cartItems.reduce(
+      (total, item) => total + item.price * item.quantity,
+      0
+    ) ?? 0;
+  const derivedCategories = useMemo(() => {
+    const categoryMap = new Map<string, CategoryItem>();
+
+    products.forEach((product) => {
+      const name = product.category_name?.trim();
+      if (!name || categoryMap.has(name.toLowerCase())) return;
+
+      categoryMap.set(name.toLowerCase(), {
+        id: product.category_id ?? 0,
+        name,
+      });
+    });
+
+    return Array.from(categoryMap.values());
+  }, [products]);
+
+  const visibleCategories = useMemo(
+    () =>
+      categories.length > 0
+        ? categories
+        : derivedCategories.length > 0
+          ? derivedCategories
+          : fallbackCategories,
+    [categories, derivedCategories]
+  );
+
+  const categorySections = useMemo(
+    () =>
+      visibleCategories
+        .map((category) => ({
+          category,
+          products: products.filter((product) => {
+            const matchesCategoryName =
+              product.category_name?.trim().toLowerCase() ===
+              category.name.trim().toLowerCase();
+            const matchesCategoryId =
+              category.id > 0 && product.category_id === category.id;
+
+            return matchesCategoryName || matchesCategoryId;
+          }),
+        }))
+        .filter((section) => section.products.length > 0),
+    [products, visibleCategories]
+  );
+  const activeCategory =
+    activeCategoryName ?? categorySections[0]?.category.name ?? null;
+
+  const scrollToCategory = (categoryName: string) => {
+    const sectionPosition = sectionPositions.current.get(categoryName);
+    if (sectionPosition === undefined) return;
+
+    setActiveCategoryName(categoryName);
+    scrollViewRef.current?.scrollTo({
+      y: Math.max(0, sectionPosition - categoryHeaderHeight.current - 8),
+      animated: true,
+    });
+  };
+
+  const handleScroll = (
+    event: NativeSyntheticEvent<NativeScrollEvent>
+  ) => {
+    const scrollY = event.nativeEvent.contentOffset.y;
+    const activePosition = scrollY + categoryHeaderHeight.current + 24;
+    let nextActiveCategory = categorySections[0]?.category.name ?? null;
+
+    categorySections.forEach((section) => {
+      const sectionPosition = sectionPositions.current.get(
+        section.category.name
+      );
+
+      if (
+        sectionPosition !== undefined &&
+        sectionPosition <= activePosition
+      ) {
+        nextActiveCategory = section.category.name;
+      }
+    });
+
+    setActiveCategoryName((current) =>
+      current === nextActiveCategory ? current : nextActiveCategory
+    );
+  };
 
   const openSupport = () => {
     void Linking.openURL("https://wa.me/917596810622");
@@ -76,8 +192,12 @@ export default function HomeScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView
+        ref={scrollViewRef}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
+        stickyHeaderIndices={[2]}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
       >
         <View style={styles.header}>
           <View style={styles.headerInner}>
@@ -120,16 +240,16 @@ export default function HomeScreen() {
             <View style={styles.brandRow}>
               <View style={styles.logoContainer}>
                 <Image
-                  source={require("../../../assets/images/restaurant-logo.jpeg")}
+                  source={brandConfig.assets.logo}
                   style={styles.logo}
                   contentFit="cover"
                   accessibilityLabel="MSP Products and Publishing logo"
                 />
               </View>
               <View style={styles.brandText}>
-                <Text style={styles.brandName}>MSP PRODUCTS &amp; PUBLISHING</Text>
+                <Text style={styles.brandName}>{brandConfig.name}</Text>
                 <Text style={styles.brandTagline}>
-                  Come, Ask, Order and Celebrate
+                  {brandConfig.tagline}
                 </Text>
               </View>
             </View>
@@ -195,23 +315,42 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.categorySection}>
+        <View
+          style={styles.categorySection}
+          onLayout={(event) => {
+            categoryHeaderHeight.current = event.nativeEvent.layout.height;
+          }}
+        >
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.categoryScrollContent}
           >
-            {visibleCategories.map((category) => (
+            {categorySections.map(({ category }) => (
               <TouchableOpacity
                 key={category.id || category.name}
                 accessibilityRole="button"
                 accessibilityLabel={`Browse ${category.name}`}
-                style={styles.categoryChip}
+                accessibilityState={{
+                  selected: activeCategory === category.name,
+                }}
+                style={[
+                  styles.categoryChip,
+                  activeCategory === category.name &&
+                    styles.categoryChipActive,
+                ]}
                 activeOpacity={0.85}
-                onPress={() => router.push("/(tabs)/search")}
+                onPress={() => scrollToCategory(category.name)}
               >
                 <Text style={styles.categoryIcon}>{getCategoryIcon(category)}</Text>
-                <Text style={styles.categoryName} numberOfLines={1}>
+                <Text
+                  style={[
+                    styles.categoryName,
+                    activeCategory === category.name &&
+                      styles.categoryNameActive,
+                  ]}
+                  numberOfLines={1}
+                >
                   {category.name}
                 </Text>
               </TouchableOpacity>
@@ -234,7 +373,25 @@ export default function HomeScreen() {
             </TouchableOpacity>
           </View>
 
-          {products.length === 0 ? (
+          {loading ? (
+            <MenuSkeleton />
+          ) : error ? (
+            <View style={styles.errorState}>
+              <Ionicons
+                name="alert-circle-outline"
+                size={34}
+                color={ThemeTokens.primary}
+              />
+              <Text style={styles.errorStateText}>{error}</Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={styles.retryButton}
+                onPress={handleRetry}
+              >
+                <Text style={styles.retryButtonText}>Try again</Text>
+              </TouchableOpacity>
+            </View>
+          ) : products.length === 0 ? (
             <View style={styles.emptyState}>
               <Ionicons name="restaurant-outline" size={34} color={ThemeTokens.primary} />
               <Text style={styles.emptyStateText}>No products available right now</Text>
@@ -249,27 +406,74 @@ export default function HomeScreen() {
                 price={String(product.price)}
                 image={String(product.image ?? "")}
                 rating={String(product.rating ?? "4.5")}
+                variants={product.variants}
+                addOns={product.addOns}
               />
             ))
           )}
         </View>
 
-        {cartCount > 0 && (
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel={`View cart with ${cartCount} items`}
-            style={styles.cartInfo}
-            onPress={() => router.push("/(tabs)/cart")}
+        {categorySections.map(({ category, products: categoryProducts }) => (
+          <View
+            key={category.id || category.name}
+            style={styles.menuCategorySection}
+            onLayout={(event) => {
+              sectionPositions.current.set(
+                category.name,
+                event.nativeEvent.layout.y
+              );
+            }}
           >
-            <Ionicons name="cart-outline" size={18} color={ThemeTokens.primary} />
-            <Text style={styles.cartInfoText}>
-              {cartCount} item{cartCount > 1 ? "s" : ""} added to cart
-            </Text>
-          </TouchableOpacity>
-        )}
+            <View style={styles.menuCategoryHeader}>
+              <Text style={styles.menuCategoryTitle}>{category.name}</Text>
+              <Text style={styles.menuCategoryCount}>
+                {categoryProducts.length} item
+                {categoryProducts.length === 1 ? "" : "s"}
+              </Text>
+            </View>
+
+            {categoryProducts.map((product) => (
+              <FoodCard
+                key={product.id}
+                id={product.id}
+                name={product.name}
+                description={product.description || "Fresh and tasty"}
+                price={String(product.price)}
+                image={String(product.image ?? "")}
+                rating={String(product.rating ?? "4.5")}
+                variants={product.variants}
+                addOns={product.addOns}
+              />
+            ))}
+          </View>
+        ))}
 
         <View style={styles.bottomSpacer} />
       </ScrollView>
+
+      {cartCount > 0 && (
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={`View cart with ${cartCount} items and subtotal ₹${cartSubtotal}`}
+          style={styles.cartInfo}
+          onPress={() => router.push("/(tabs)/cart")}
+        >
+          <View style={styles.cartInfoSummary}>
+            <Text style={styles.cartInfoText}>
+              {cartCount} item{cartCount > 1 ? "s" : ""}
+            </Text>
+            <Text style={styles.cartInfoSubtotal}>Subtotal ₹{cartSubtotal}</Text>
+          </View>
+          <View style={styles.cartInfoAction}>
+            <Text style={styles.cartInfoActionText}>View cart</Text>
+            <Ionicons
+              name="arrow-forward"
+              size={16}
+              color={ThemeTokens.onPrimary}
+            />
+          </View>
+        </TouchableOpacity>
+      )}
     </SafeAreaView>
   );
 }
@@ -280,7 +484,7 @@ const styles = StyleSheet.create({
     backgroundColor: ThemeTokens.background,
   },
   scrollContent: {
-    paddingBottom: 24,
+    paddingBottom: 96,
   },
   header: {
     backgroundColor: ThemeTokens.surface,
@@ -480,6 +684,9 @@ const styles = StyleSheet.create({
   },
   categorySection: {
     marginTop: 18,
+    paddingVertical: 10,
+    backgroundColor: ThemeTokens.background,
+    zIndex: 10,
   },
   categoryScrollContent: {
     paddingHorizontal: 16,
@@ -496,6 +703,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
   },
+  categoryChipActive: {
+    borderColor: ThemeTokens.primary,
+    backgroundColor: ThemeTokens.primarySoft,
+  },
   categoryIcon: {
     fontSize: 16,
   },
@@ -503,6 +714,9 @@ const styles = StyleSheet.create({
     color: ThemeTokens.text,
     fontSize: 12,
     fontWeight: "700",
+  },
+  categoryNameActive: {
+    color: ThemeTokens.primary,
   },
   section: {
     width: "100%",
@@ -546,23 +760,96 @@ const styles = StyleSheet.create({
     color: ThemeTokens.textMuted,
     fontSize: 13,
   },
-  cartInfo: {
-    alignSelf: "stretch",
-    maxWidth: MaxContentWidth,
-    marginHorizontal: 16,
-    marginTop: 12,
-    paddingVertical: 11,
+  errorState: {
+    minHeight: 150,
     borderRadius: Radius.md,
-    backgroundColor: ThemeTokens.primarySoft,
-    flexDirection: "row",
+    borderWidth: 1,
+    borderColor: ThemeTokens.border,
+    backgroundColor: ThemeTokens.surface,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 20,
     gap: 8,
   },
-  cartInfoText: {
+  errorStateText: {
+    color: ThemeTokens.text,
+    fontSize: 13,
+    textAlign: "center",
+  },
+  retryButton: {
+    minHeight: 36,
+    paddingHorizontal: 14,
+    borderRadius: Radius.sm,
+    backgroundColor: ThemeTokens.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  retryButtonText: {
+    color: ThemeTokens.onPrimary,
+    fontSize: 12,
+    fontWeight: "800",
+  },
+  menuCategorySection: {
+    width: "100%",
+    maxWidth: MaxContentWidth,
+    alignSelf: "center",
+    marginTop: 26,
+    paddingHorizontal: 16,
+  },
+  menuCategoryHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
+  menuCategoryTitle: {
     color: ThemeTokens.primary,
+    fontSize: 21,
+    fontWeight: "800",
+  },
+  menuCategoryCount: {
+    color: ThemeTokens.textMuted,
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  cartInfo: {
+    position: "absolute",
+    left: 16,
+    right: 16,
+    bottom: 12,
+    maxWidth: MaxContentWidth,
+    alignSelf: "center",
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: Radius.md,
+    backgroundColor: ThemeTokens.primary,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    zIndex: 20,
+  },
+  cartInfoSummary: {
+    flex: 1,
+  },
+  cartInfoText: {
+    color: ThemeTokens.onPrimary,
     fontSize: 13,
     fontWeight: "700",
+  },
+  cartInfoSubtotal: {
+    color: ThemeTokens.onPrimary,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  cartInfoAction: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  cartInfoActionText: {
+    color: ThemeTokens.onPrimary,
+    fontSize: 13,
+    fontWeight: "800",
   },
   bottomSpacer: {
     height: 24,

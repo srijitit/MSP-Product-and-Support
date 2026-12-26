@@ -1,11 +1,12 @@
 import {
-    Alert,
     Image,
     SafeAreaView,
     ScrollView,
     StyleSheet,
     Text,
+    TextInput,
     TouchableOpacity,
+    useWindowDimensions,
     View,
 } from "react-native";
 
@@ -15,24 +16,41 @@ import { useAuth } from "../../context/AuthContext";
 import { CartContext } from "../../context/CartContext";
 import { useOrders } from "../../context/OrderContext";
 import { createCustomerOrder } from "../../services/orders";
+import type { CheckoutDetails } from "../../services/checkout";
+import CheckoutModal from "../../components/CheckoutModal";
 import { Radius, ThemeTokens } from "../../constants/theme";
+import {
+    calculateCartItemCount,
+    calculateCartSubtotal,
+} from "../../utils/cart-calculations";
+import { getResponsiveLayout } from "../../utils/layout";
 
 export default function CartScreen() {
   const cart = useContext(CartContext);
   const { createOrder } = useOrders();
   const { customer } = useAuth();
-  const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const { width } = useWindowDimensions();
+  const layout = getResponsiveLayout(width);
+  const [checkoutVisible, setCheckoutVisible] = useState(false);
 
   if (!cart) {
     return null;
   }
 
-  const { cartItems, addToCart, removeFromCart, clearCart } = cart;
+  const {
+    cartItems,
+    increaseQuantity,
+    decreaseQuantity,
+    removeFromCart,
+    updateNotes,
+    clearCart,
+    syncError,
+    syncing,
+    retrySync,
+  } = cart;
 
-  const subtotal = cartItems.reduce(
-    (total, item) => total + item.price * item.quantity,
-    0
-  );
+  const subtotal = calculateCartSubtotal(cartItems);
+  const cartCount = calculateCartItemCount(cartItems);
 
   const deliveryFee = cartItems.length > 0 ? 40 : 0;
 
@@ -59,41 +77,22 @@ export default function CartScreen() {
     );
   };
 
-  const handleCheckout = async () => {
+  const handleConfirm = async (details: CheckoutDetails) => {
     if (cartItems.length === 0) return;
+    const order = await createCustomerOrder({
+      customerName: details.name,
+      phone: details.phone,
+      address: details.address,
+      landmark: details.landmark,
+      items: cartItems,
+    });
 
-    if (!customer) {
-      router.push("/(tabs)/profile");
-      return;
-    }
-
-    if (!customer.address) {
-      Alert.alert("Delivery address required", "Please create an account with a delivery address before ordering.");
-      router.push("/(tabs)/profile");
-      return;
-    }
-
-    setCheckoutLoading(true);
-
-    try {
-      const order = await createCustomerOrder({
-        customerName: customer.name,
-        phone: customer.phone,
-        address: customer.address,
-        items: cartItems,
-      });
-
-      createOrder(order);
-      clearCart();
-      router.push({ pathname: "/order-success", params: { total: order.total.toString() } });
-    } catch (error) {
-      Alert.alert(
-        "Order failed",
-        error instanceof Error ? error.message : "Unable to place order."
-      );
-    } finally {
-      setCheckoutLoading(false);
-    }
+    createOrder(order);
+    clearCart();
+    router.push({
+      pathname: "/order-success",
+      params: { total: order.total.toString() },
+    });
   };
 
   // Empty Cart
@@ -108,7 +107,7 @@ export default function CartScreen() {
           </Text>
 
           <Text style={styles.emptyText}>
-            Looks like you haven't added anything yet.
+            Looks like you haven&apos;t added anything yet.
           </Text>
         </View>
       </SafeAreaView>
@@ -122,21 +121,42 @@ export default function CartScreen() {
         contentContainerStyle={styles.scrollContent}
       >
         {/* Header */}
-        <View style={styles.header}>
+        <View
+          style={[
+            styles.header,
+            { paddingHorizontal: layout.horizontalPadding },
+          ]}
+        >
           <Text style={styles.title}>My Cart</Text>
 
           <Text style={styles.itemCount}>
-            {cartItems.length} item
-            {cartItems.length > 1 ? "s" : ""}
+            {cartCount} item
+            {cartCount > 1 ? "s" : ""}
           </Text>
         </View>
 
         {/* Cart Items */}
-        <View style={styles.itemsContainer}>
+        <View
+          style={[
+            styles.itemsContainer,
+            { paddingHorizontal: layout.horizontalPadding },
+          ]}
+        >
           {cartItems.map((item) => (
-            <View key={item.id} style={styles.cartItem}>
+            <View
+              key={item.configurationKey ?? item.id}
+              style={styles.cartItem}
+            >
               
-              <View style={styles.imageContainer}>
+              <View
+                style={[
+                  styles.imageContainer,
+                  {
+                    width: layout.cardImageSize,
+                    height: layout.cardImageSize,
+                  },
+                ]}
+              >
                 {renderCartImage(item.image)}
               </View>
 
@@ -148,12 +168,25 @@ export default function CartScreen() {
                 <Text style={styles.itemPrice}>
                   ₹{item.price}
                 </Text>
+                <TextInput
+                  accessibilityLabel={`Special cooking notes for ${item.name}`}
+                  style={styles.notesInput}
+                  placeholder="Special cooking notes"
+                  placeholderTextColor={ThemeTokens.textMuted}
+                  value={item.notes ?? ""}
+                  maxLength={200}
+                  onChangeText={(notes) =>
+                    updateNotes(item.configurationKey ?? item.id, notes)
+                  }
+                />
 
                 {/* Quantity */}
                 <View style={styles.quantityContainer}>
                   <TouchableOpacity
                     style={styles.quantityButton}
-                    onPress={() => removeFromCart(item.id)}
+                    onPress={() =>
+                      decreaseQuantity(item.configurationKey ?? item.id)
+                    }
                   >
                     <Text style={styles.quantityButtonText}>
                       −
@@ -167,12 +200,7 @@ export default function CartScreen() {
                   <TouchableOpacity
                     style={styles.quantityButton}
                     onPress={() =>
-                      addToCart({
-                        id: item.id,
-                        name: item.name,
-                        price: item.price,
-                        image: item.image,
-                      })
+                      increaseQuantity(item.configurationKey ?? item.id)
                     }
                   >
                     <Text style={styles.quantityButtonText}>
@@ -180,6 +208,16 @@ export default function CartScreen() {
                     </Text>
                   </TouchableOpacity>
                 </View>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove ${item.name} from cart`}
+                  style={styles.removeButton}
+                  onPress={() =>
+                    removeFromCart(item.configurationKey ?? item.id)
+                  }
+                >
+                  <Text style={styles.removeButtonText}>Remove</Text>
+                </TouchableOpacity>
               </View>
 
               <Text style={styles.totalPrice}>
@@ -188,9 +226,29 @@ export default function CartScreen() {
             </View>
           ))}
         </View>
+        {syncError && (
+          <View style={styles.syncErrorContainer}>
+            <Text style={styles.syncErrorText}>{syncError}</Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={styles.retryButton}
+              onPress={retrySync}
+            >
+              <Text style={styles.retryButtonText}>Retry sync</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+        {syncing && (
+          <Text style={styles.syncingText}>Saving cart session...</Text>
+        )}
 
         {/* Bill Details */}
-        <View style={styles.billContainer}>
+        <View
+          style={[
+            styles.billContainer,
+            { marginHorizontal: layout.horizontalPadding },
+          ]}
+        >
           <Text style={styles.billTitle}>
             Bill Details
           </Text>
@@ -229,15 +287,28 @@ export default function CartScreen() {
       {/* Checkout Button */}
       <View style={styles.checkoutContainer}>
         <TouchableOpacity
-          style={[styles.checkoutButton, checkoutLoading && styles.checkoutButtonDisabled]}
-          onPress={handleCheckout}
-          disabled={checkoutLoading}
+          style={styles.checkoutButton}
+          onPress={() => setCheckoutVisible(true)}
         >
           <Text style={styles.checkoutText}>
-            {checkoutLoading ? "Placing order..." : `Place Order ₹${total}`}
+            {`Place Order ₹${total}`}
           </Text>
         </TouchableOpacity>
       </View>
+      {checkoutVisible && (
+        <CheckoutModal
+          visible
+          initialName={customer?.name ?? ""}
+          initialPhone={customer?.phone ?? ""}
+          initialAddress={customer?.address ?? ""}
+          cartItems={cartItems}
+          subtotal={subtotal}
+          deliveryFee={deliveryFee}
+          total={total}
+          onClose={() => setCheckoutVisible(false)}
+          onConfirm={handleConfirm}
+        />
+      )}
 
     </SafeAreaView>
   );
@@ -320,6 +391,18 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     marginTop: 5,
   },
+  notesInput: {
+    minHeight: 38,
+    marginTop: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    borderColor: ThemeTokens.border,
+    backgroundColor: ThemeTokens.background,
+    color: ThemeTokens.text,
+    fontSize: 12,
+  },
 
   quantityContainer: {
     flexDirection: "row",
@@ -347,6 +430,15 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     marginHorizontal: 14,
     color: ThemeTokens.text,
+  },
+  removeButton: {
+    alignSelf: "flex-start",
+    marginTop: 8,
+  },
+  removeButtonText: {
+    color: ThemeTokens.primary,
+    fontSize: 12,
+    fontWeight: "700",
   },
 
   totalPrice: {
@@ -436,6 +528,38 @@ const styles = StyleSheet.create({
     color: ThemeTokens.onPrimary,
     fontSize: 16,
     fontWeight: "bold",
+  },
+  syncErrorContainer: {
+    marginHorizontal: 20,
+    marginTop: 12,
+    padding: 12,
+    borderRadius: Radius.md,
+    backgroundColor: ThemeTokens.primarySoft,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  syncErrorText: {
+    flex: 1,
+    color: ThemeTokens.text,
+    fontSize: 12,
+  },
+  retryButton: {
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: Radius.sm,
+    backgroundColor: ThemeTokens.primary,
+  },
+  retryButtonText: {
+    color: ThemeTokens.onPrimary,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  syncingText: {
+    marginHorizontal: 20,
+    marginTop: 8,
+    color: ThemeTokens.textMuted,
+    fontSize: 12,
   },
 
   emptyContainer: {

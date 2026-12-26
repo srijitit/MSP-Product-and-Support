@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-    Image,
     SafeAreaView,
     ScrollView,
     StyleSheet,
@@ -9,6 +8,8 @@ import {
     TouchableOpacity,
     View,
 } from "react-native";
+import FoodCard from "../../components/FoodCard";
+import { MenuSkeleton } from "../../components/SkeletonLoader";
 import { Radius, ThemeTokens } from "../../constants/theme";
 import {
     fetchCategories,
@@ -17,11 +18,20 @@ import {
     type MenuProduct,
 } from "../../services/api";
 
+const SEARCH_DEBOUNCE_MS = 300;
+
+const normalizeSearchText = (value: string) =>
+  value.normalize("NFKC").toLocaleLowerCase().trim().replace(/\s+/g, " ");
+
 export default function SearchScreen() {
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [products, setProducts] = useState<MenuProduct[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
     let isMounted = true;
@@ -36,10 +46,18 @@ export default function SearchScreen() {
         if (!isMounted) return;
         setCategories(loadedCategories);
         setProducts(loadedProducts);
-      } catch {
+        setError(null);
+      } catch (loadError) {
         if (!isMounted) return;
         setCategories([]);
         setProducts([]);
+        setError(
+          loadError instanceof Error
+            ? loadError.message
+            : "Unable to load menu items."
+        );
+      } finally {
+        if (isMounted) setLoading(false);
       }
     };
 
@@ -48,40 +66,52 @@ export default function SearchScreen() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [reloadToken]);
 
-  const filteredProducts = products.filter((product) => {
-    const text = `${product.name} ${product.description ?? ""}`.toLowerCase();
-    const matchesSearch = text.includes(search.toLowerCase());
-    const matchesCategory =
-      !selectedCategory ||
-      product.category_name?.toLowerCase() === selectedCategory.toLowerCase() ||
-      product.category_id === categories.find((category) => category.name.toLowerCase() === selectedCategory.toLowerCase())?.id;
-
-    return matchesSearch && matchesCategory;
-  });
-
-  const renderProductThumb = (product: MenuProduct) => {
-    const image = product.image || "";
-    const hasValidImage =
-      image.startsWith("http://") ||
-      image.startsWith("https://") ||
-      image.startsWith("/") ||
-      image.startsWith("storage/") ||
-      image.startsWith("images/");
-
-    if (!hasValidImage) {
-      return <Text style={styles.productThumbText}>{image || "🍽️"}</Text>;
-    }
-
-    return (
-      <Image
-        source={{ uri: image }}
-        style={styles.productImage}
-        resizeMode="cover"
-      />
-    );
+  const handleRetry = () => {
+    setLoading(true);
+    setError(null);
+    setReloadToken((current) => current + 1);
   };
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, SEARCH_DEBOUNCE_MS);
+
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const filteredProducts = useMemo(() => {
+    const normalizedSearch = normalizeSearchText(debouncedSearch);
+    const selectedCategoryId = categories.find(
+      (category) =>
+        category.name.toLocaleLowerCase() ===
+        selectedCategory?.toLocaleLowerCase()
+    )?.id;
+    return products.filter((product) => {
+      const searchableText = normalizeSearchText(
+        [
+          product.name,
+          product.name_bengali,
+          product.description,
+          product.description_bengali,
+        ]
+          .filter((value): value is string => Boolean(value))
+          .join(" ")
+      );
+      const matchesSearch =
+        normalizedSearch.length === 0 ||
+        searchableText.includes(normalizedSearch);
+      const matchesCategory =
+        !selectedCategory ||
+        product.category_name?.toLocaleLowerCase() ===
+          selectedCategory.toLocaleLowerCase() ||
+        product.category_id === selectedCategoryId;
+
+      return matchesSearch && matchesCategory;
+    });
+  }, [categories, debouncedSearch, products, selectedCategory]);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -156,25 +186,36 @@ export default function SearchScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Menu Items</Text>
 
-          {filteredProducts.length === 0 ? (
+          {loading ? (
+            <MenuSkeleton />
+          ) : error ? (
+            <View style={styles.errorState}>
+              <Text style={styles.errorStateText}>{error}</Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={styles.retryButton}
+                onPress={handleRetry}
+              >
+                <Text style={styles.retryButtonText}>Try again</Text>
+              </TouchableOpacity>
+            </View>
+          ) : filteredProducts.length === 0 ? (
             <View style={styles.emptyState}>
               <Text style={styles.emptyStateText}>No menu items match your search</Text>
             </View>
           ) : (
             filteredProducts.map((product) => (
-              <View key={product.id} style={styles.productRow}>
-                <View style={styles.productInfo}>
-                  <Text style={styles.productName}>{product.name}</Text>
-                  <Text style={styles.productDescription} numberOfLines={2}>
-                    {product.description || "Fresh and tasty"}
-                  </Text>
-                  <Text style={styles.productPrice}>₹{product.price}</Text>
-                </View>
-
-                <View style={styles.productThumb}>
-                  {renderProductThumb(product)}
-                </View>
-              </View>
+              <FoodCard
+                key={product.id}
+                id={product.id}
+                name={product.name}
+                description={product.description || "Fresh and tasty"}
+                price={String(product.price)}
+                image={String(product.image ?? "")}
+                rating={String(product.rating ?? "4.5")}
+                variants={product.variants}
+                addOns={product.addOns}
+              />
             ))
           )}
         </View>
@@ -345,5 +386,33 @@ const styles = StyleSheet.create({
     color: ThemeTokens.textMuted,
     fontSize: 14,
     fontWeight: "600",
+  },
+  errorState: {
+    backgroundColor: ThemeTokens.surface,
+    borderRadius: Radius.md,
+    paddingVertical: 24,
+    paddingHorizontal: 20,
+    marginTop: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  errorStateText: {
+    color: ThemeTokens.text,
+    fontSize: 14,
+    textAlign: "center",
+  },
+  retryButton: {
+    minHeight: 36,
+    paddingHorizontal: 14,
+    borderRadius: Radius.sm,
+    backgroundColor: ThemeTokens.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  retryButtonText: {
+    color: ThemeTokens.onPrimary,
+    fontSize: 12,
+    fontWeight: "800",
   },
 });
