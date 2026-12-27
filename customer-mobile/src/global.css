@@ -1,7 +1,5 @@
 :root {
   --brand-name: "MSP PRODUCTS & PUBLISHING";
-  --brand-logo-url: url('../assets/images/restaurant-logo.jpeg');
-  --brand-banner-url: url('../assets/images/restaurant-logo.jpeg');
 
   --font-display:
     'Noto Sans Bengali', 'Noto Sans', Spline Sans, Inter, ui-sans-serif, system-ui, sans-serif,

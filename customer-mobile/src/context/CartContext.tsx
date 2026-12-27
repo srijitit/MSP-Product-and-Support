@@ -279,7 +279,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const queueCartSync = useCallback(
-    (attemptedItems: FoodItem[], previousItems: FoodItem[]) => {
+    (attemptedItems: FoodItem[]) => {
       setSyncing(true);
       syncQueueRef.current = syncQueueRef.current
         .then(() =>
@@ -289,10 +289,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
           setSyncError(storageErrorRef.current);
         })
         .catch((error: unknown) => {
-          if (cartItemsRef.current === attemptedItems) {
-            applyCart(previousItems);
-          }
-
           setSyncError(
             error instanceof Error
               ? error.message
@@ -307,10 +303,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
   );
 
   const commitCart = useCallback(
-    (nextItems: FoodItem[], previousItems: FoodItem[]) => {
+    (nextItems: FoodItem[]) => {
       hasUserChangedRef.current = true;
       applyCart(nextItems);
-      queueCartSync(nextItems, previousItems);
+      queueCartSync(nextItems);
     },
     [applyCart, queueCartSync]
   );
@@ -329,7 +325,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
           return;
         }
 
-        queueCartSync(cartItemsRef.current, cartItemsRef.current);
+        queueCartSync(cartItemsRef.current);
       } catch (error) {
         if (!isMounted) return;
         setSyncError(
@@ -369,7 +365,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
           )
         : [...previousItems, { ...item, quantity: 1 }];
 
-      commitCart(nextItems, previousItems);
+      commitCart(nextItems);
     },
     [commitCart]
   );
@@ -378,7 +374,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     (key: number | string) => {
       const previousItems = cartItemsRef.current;
       const nextItems = incrementCartItem(previousItems, key);
-      commitCart(nextItems, previousItems);
+      commitCart(nextItems);
     },
     [commitCart]
   );
@@ -387,7 +383,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     (key: number | string) => {
       const previousItems = cartItemsRef.current;
       const nextItems = decrementCartItem(previousItems, key);
-      commitCart(nextItems, previousItems);
+      commitCart(nextItems);
     },
     [commitCart]
   );
@@ -396,7 +392,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     (key: number | string) => {
       const previousItems = cartItemsRef.current;
       const nextItems = removeCartItem(previousItems, key);
-      commitCart(nextItems, previousItems);
+      commitCart(nextItems);
     },
     [commitCart]
   );
@@ -413,20 +409,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
       if (notesTimerRef.current) clearTimeout(notesTimerRef.current);
       notesTimerRef.current = setTimeout(() => {
-        queueCartSync(nextItems, previousItems);
+        queueCartSync(nextItems);
       }, 400);
     },
     [applyCart, queueCartSync]
   );
 
   const clearCart = useCallback(() => {
-    const previousItems = cartItemsRef.current;
-    commitCart([], previousItems);
+    commitCart([]);
   }, [commitCart]);
 
   const retrySync = useCallback(() => {
     const currentItems = cartItemsRef.current;
-    queueCartSync(currentItems, currentItems);
+    queueCartSync(currentItems);
   }, [queueCartSync]);
 
   return (

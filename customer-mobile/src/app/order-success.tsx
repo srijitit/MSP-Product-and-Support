@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
+import { Image } from "expo-image";
 import {
     SafeAreaView,
     StyleSheet,
@@ -8,6 +9,7 @@ import {
 } from "react-native";
 import { deliveryStatusLabels, useOrders } from "../context/OrderContext";
 import { Radius, Shadows, ThemeTokens } from "../constants/theme";
+import { brandConfig } from "../constants/brand";
 
 export default function OrderSuccessScreen() {
   const params = useLocalSearchParams<{ total?: string }>();
@@ -17,6 +19,19 @@ export default function OrderSuccessScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.card}>
+        <Image
+          source={brandConfig.assets.banner}
+          style={styles.banner}
+          contentFit="cover"
+          accessibilityLabel="MSP Products and Publishing header banner"
+        />
+        <Image
+          source={brandConfig.assets.logo}
+          style={styles.logo}
+          contentFit="contain"
+          accessibilityLabel="MSP Products and Publishing logo"
+        />
+        <Text style={styles.brandName}>{brandConfig.name}</Text>
         <Text style={styles.badge}>✅</Text>
         <Text style={styles.title}>Order placed successfully</Text>
         <Text style={styles.subtitle}>
@@ -53,7 +68,26 @@ const styles = StyleSheet.create({
     borderRadius: Radius.xl,
     padding: 24,
     alignItems: "center",
+    overflow: "hidden",
     ...Shadows.lg,
+  },
+  banner: {
+    width: "100%",
+    height: 88,
+    marginHorizontal: -24,
+    marginTop: -24,
+    marginBottom: 16,
+  },
+  logo: {
+    width: 150,
+    height: 75,
+  },
+  brandName: {
+    color: ThemeTokens.primary,
+    fontSize: 14,
+    fontWeight: "800",
+    textAlign: "center",
+    marginTop: 6,
   },
   badge: {
     fontSize: 56,

@@ -238,6 +238,12 @@ export default function HomeScreen() {
             </View>
 
             <View style={styles.brandRow}>
+              <Image
+                source={brandConfig.assets.banner}
+                style={styles.bannerImage}
+                contentFit="cover"
+                accessibilityLabel="MSP Products and Publishing header banner"
+              />
               <View style={styles.logoContainer}>
                 <Image
                   source={brandConfig.assets.logo}
@@ -448,6 +454,20 @@ export default function HomeScreen() {
           </View>
         ))}
 
+        <View style={styles.footer}>
+          <Image
+            source={brandConfig.assets.logo}
+            style={styles.footerLogo}
+            contentFit="contain"
+            accessibilityLabel="MSP Products and Publishing logo"
+          />
+          <Text style={styles.footerBrand}>{brandConfig.name}</Text>
+          <Text style={styles.footerTagline}>{brandConfig.tagline}</Text>
+          <Text style={styles.footerCopyright}>
+            © {new Date().getFullYear()} {brandConfig.name}
+          </Text>
+        </View>
+
         <View style={styles.bottomSpacer} />
       </ScrollView>
 
@@ -559,10 +579,24 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   brandRow: {
+    position: "relative",
     flexDirection: "row",
     alignItems: "center",
     marginTop: 16,
     gap: 12,
+    minHeight: 82,
+    padding: 12,
+    borderRadius: Radius.lg,
+    overflow: "hidden",
+    backgroundColor: ThemeTokens.surface,
+  },
+  bannerImage: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    opacity: 0.14,
   },
   logoContainer: {
     width: 58,
@@ -570,6 +604,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     overflow: "hidden",
     backgroundColor: ThemeTokens.surface,
+    zIndex: 1,
   },
   logo: {
     width: "100%",
@@ -577,6 +612,7 @@ const styles = StyleSheet.create({
   },
   brandText: {
     flex: 1,
+    zIndex: 1,
   },
   brandName: {
     color: ThemeTokens.primary,
@@ -853,5 +889,40 @@ const styles = StyleSheet.create({
   },
   bottomSpacer: {
     height: 24,
+  },
+  footer: {
+    marginHorizontal: 20,
+    marginTop: 28,
+    paddingHorizontal: 20,
+    paddingVertical: 24,
+    borderRadius: Radius.lg,
+    backgroundColor: ThemeTokens.surface,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: ThemeTokens.border,
+  },
+  footerLogo: {
+    width: 160,
+    height: 80,
+  },
+  footerBrand: {
+    color: ThemeTokens.primary,
+    fontSize: 15,
+    fontWeight: "800",
+    textAlign: "center",
+    marginTop: 8,
+  },
+  footerTagline: {
+    color: ThemeTokens.secondary,
+    fontSize: 12,
+    fontStyle: "italic",
+    textAlign: "center",
+    marginTop: 4,
+  },
+  footerCopyright: {
+    color: ThemeTokens.textMuted,
+    fontSize: 10,
+    textAlign: "center",
+    marginTop: 12,
   },
 });

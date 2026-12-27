@@ -1,6 +1,7 @@
 import { router } from "expo-router";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import {
+  Animated,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -133,6 +134,62 @@ function OrderProgress({ currentStageIndex, progress }: { currentStageIndex: num
 
 export default function OrderStatusScreen() {
   const { latestOrder, createOrder, refreshLatestOrder } = useOrders();
+  const blinkOpacity = useRef(new Animated.Value(1)).current;
+  const pulseScale = useRef(new Animated.Value(1)).current;
+  const pulseOpacity = useRef(new Animated.Value(0.45)).current;
+
+  useEffect(() => {
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(blinkOpacity, {
+          toValue: 0.35,
+          duration: 700,
+          useNativeDriver: true,
+        }),
+        Animated.timing(blinkOpacity, {
+          toValue: 1,
+          duration: 700,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+
+    animation.start();
+    const pulseAnimation = Animated.loop(
+      Animated.sequence([
+        Animated.parallel([
+          Animated.timing(pulseScale, {
+            toValue: 1.8,
+            duration: 900,
+            useNativeDriver: true,
+          }),
+          Animated.timing(pulseOpacity, {
+            toValue: 0,
+            duration: 900,
+            useNativeDriver: true,
+          }),
+        ]),
+        Animated.parallel([
+          Animated.timing(pulseScale, {
+            toValue: 1,
+            duration: 0,
+            useNativeDriver: true,
+          }),
+          Animated.timing(pulseOpacity, {
+            toValue: 0.45,
+            duration: 0,
+            useNativeDriver: true,
+          }),
+        ]),
+      ])
+    );
+
+    pulseAnimation.start();
+    return () => {
+      animation.stop();
+      pulseAnimation.stop();
+    };
+  }, [blinkOpacity, pulseOpacity, pulseScale]);
 
   const handleBack = () => {
     if (router.canGoBack()) {
@@ -244,7 +301,9 @@ export default function OrderStatusScreen() {
             <View style={styles.summaryCard}>
               <View style={styles.summaryHeader}>
                 <View style={styles.summaryTextWrap}>
-                  <Text style={styles.summaryTitle}>{isCancelled ? "Order cancelled" : activeStage.description}</Text>
+                  <Text style={styles.summaryTitle}>
+                    {isCancelled ? "Order cancelled" : activeStage.description}
+                  </Text>
                 </View>
                 <View style={styles.priceBadge}>
                   <Text style={styles.summaryTotal}>₹{latestOrder.total}</Text>
@@ -255,9 +314,11 @@ export default function OrderStatusScreen() {
 
               <View style={styles.summaryMeta}>
                 {shouldShowEta ? (
-                  <View style={styles.metaPill}>
+                  <Animated.View
+                    style={[styles.metaPill, { opacity: blinkOpacity }]}
+                  >
                     <Text style={styles.metaPillText}>{etaLabel}</Text>
-                  </View>
+                  </Animated.View>
                 ) : null}
               </View>
             </View>
@@ -273,13 +334,26 @@ export default function OrderStatusScreen() {
                 return (
                   <View key={stage.key} style={styles.timelineRow}>
                     <View style={styles.timelineRail}>
-                      <View
-                        style={[
-                          styles.timelineDot,
-                          isComplete && styles.timelineDotComplete,
-                          isCurrent && styles.timelineDotCurrent,
-                        ]}
-                      />
+                      <View style={styles.timelineDotWrapper}>
+                        {isCurrent && (
+                          <Animated.View
+                            style={[
+                              styles.timelinePulse,
+                              {
+                                opacity: pulseOpacity,
+                                transform: [{ scale: pulseScale }],
+                              },
+                            ]}
+                          />
+                        )}
+                        <View
+                          style={[
+                            styles.timelineDot,
+                            isComplete && styles.timelineDotComplete,
+                            isCurrent && styles.timelineDotCurrent,
+                          ]}
+                        />
+                      </View>
                       {index < timelineStages.length - 1 && !isCancelled && (
                         <View
                           style={[
@@ -518,6 +592,22 @@ const styles = StyleSheet.create({
     borderColor: ThemeTokens.border,
     backgroundColor: ThemeTokens.surface,
     zIndex: 1,
+  },
+  timelineDotWrapper: {
+    width: 16,
+    height: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  timelinePulse: {
+    position: "absolute",
+    top: -8,
+    left: -8,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: ThemeTokens.primary,
+    zIndex: 0,
   },
   timelineDotComplete: {
     borderColor: ThemeTokens.primary,

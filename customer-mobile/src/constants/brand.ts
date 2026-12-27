@@ -32,8 +32,8 @@ export const brandConfig = {
     banner: require("../../assets/images/restaurant-logo.jpeg"),
   },
   assetPaths: {
-    logo: "../assets/images/restaurant-logo.jpeg",
-    banner: "../assets/images/restaurant-logo.jpeg",
+    logo: "../../assets/images/restaurant-logo.jpeg",
+    banner: "../../assets/images/restaurant-logo.jpeg",
   },
 } as const;
 
