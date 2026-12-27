@@ -55,3 +55,18 @@ Join our community of developers creating universal apps.
 - [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
 - [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
 "# MSP-Product-and-Support" 
+
+## MSP branding
+
+The customer app uses the centralized `MSP PRODUCTS & PUBLISHING` brand
+configuration in `src/constants/brand.ts`. The shared theme values are
+exported through `src/constants/theme.ts`, and web CSS variables are defined
+in `src/global.css`.
+
+The official logo and banner are rendered in the customer header, footer,
+order receipt, and splash/loading components. Expo app icon, favicon, and
+splash assets are configured in `app.json`.
+
+See the repository-level
+[`BRANDING_IMPLEMENTATION.md`](../BRANDING_IMPLEMENTATION.md) for complete
+brand values, asset paths, and validation notes.
