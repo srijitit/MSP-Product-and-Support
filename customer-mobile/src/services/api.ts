@@ -97,6 +97,24 @@ const getNumberValue = (record: Record<string, unknown>, keys: string[], fallbac
   return fallback;
 };
 
+const getBooleanValue = (
+  record: Record<string, unknown>,
+  keys: string[],
+  fallback = false
+): boolean => {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === "boolean") return value;
+    if (typeof value === "number") return value !== 0;
+    if (typeof value === "string") {
+      if (["true", "1", "yes", "on"].includes(value.toLowerCase())) return true;
+      if (["false", "0", "no", "off"].includes(value.toLowerCase())) return false;
+    }
+  }
+
+  return fallback;
+};
+
 const requestWithFallbacks = async <T>(candidates: string[]): Promise<T> => {
   let lastError: unknown;
 
@@ -145,6 +163,42 @@ const request = async <T>(endpoint: string): Promise<T> => {
   return (await response.json()) as T;
 };
 
+export type BrandSettings = {
+  name: string;
+  tagline: string;
+  announcement: string;
+  bannerUrl: string;
+};
+
+export const fetchBrandSettings = async (): Promise<BrandSettings> => {
+  const payload = await request<ApiPayload>("/brand-settings");
+  const record =
+    payload && typeof payload === "object" && !Array.isArray(payload)
+      ? (payload as Record<string, unknown>)
+      : {};
+  const settings =
+    record.data && typeof record.data === "object" && !Array.isArray(record.data)
+      ? (record.data as Record<string, unknown>)
+      : record;
+
+  return {
+    name: getStringValue(settings, ["name", "brand_name"], "MSP PRODUCTS & PUBLISHING"),
+    tagline: getStringValue(settings, ["tagline"], "Come, Ask, Order and Celebrate"),
+    announcement: getStringValue(
+      settings,
+      ["active_announcement_text", "announcement"],
+      ""
+    ),
+    bannerUrl: buildFullUrl(
+      getStringValue(
+        settings,
+        ["banner_image_url", "banner_url", "banner"],
+        ""
+      )
+    ),
+  };
+};
+
 export type CategoryItem = {
   id: number;
   name: string;
@@ -164,12 +218,32 @@ export type MenuAddOn = {
   price: number;
 };
 
+export type MenuCustomizationOption = {
+  id: string;
+  label_en: string;
+  label_bn?: string;
+  price: number;
+};
+
+export type MenuCustomization = {
+  id: string;
+  label_en: string;
+  label_bn?: string;
+  options: MenuCustomizationOption[];
+};
+
 export type MenuProduct = {
   id: number;
   name: string;
+  name_en?: string;
   name_bengali?: string;
   description?: string;
   description_bengali?: string;
+  dietary_type: "veg" | "non_veg";
+  gst_applicable: boolean;
+  customizations: MenuCustomization[];
+  serving_size: "single_plate" | "family_pack" | "per_item";
+  serving_capacity?: number;
   price: number | string;
   image?: string;
   rating?: number | string;
@@ -247,8 +321,59 @@ const normalizeMenuAddOns = (value: unknown): MenuAddOn[] => {
           "amount",
         ]),
       };
+
     })
     .filter((addOn) => addOn.name.trim() !== "");
+};
+
+const normalizeMenuCustomizations = (value: unknown): MenuCustomization[] => {
+  if (!Array.isArray(value)) return [];
+
+  return value
+    .filter(
+      (item): item is Record<string, unknown> =>
+        Boolean(item) && typeof item === "object"
+    )
+    .map((customization) => {
+      const options = Array.isArray(customization.options)
+        ? customization.options
+            .filter(
+              (option): option is Record<string, unknown> =>
+                Boolean(option) && typeof option === "object"
+            )
+            .map((option) => ({
+              id: getStringValue(option, ["id", "value", "code"]),
+              label_en: getStringValue(option, ["label_en", "name", "label"]),
+              label_bn:
+                getStringValue(option, ["label_bn", "name_bn", "bengali_name"]) ||
+                undefined,
+              price: getNumberValue(option, ["price", "additional_price"], 0),
+            }))
+            .filter((option) => option.id && option.label_en)
+        : [];
+
+      return {
+        id: getStringValue(customization, ["id", "key", "code"]),
+        label_en: getStringValue(customization, [
+          "label_en",
+          "name",
+          "label",
+        ]),
+        label_bn:
+          getStringValue(customization, [
+            "label_bn",
+            "name_bn",
+            "bengali_name",
+          ]) || undefined,
+        options,
+      };
+    })
+    .filter(
+      (customization) =>
+        customization.id &&
+        customization.label_en &&
+        customization.options.length > 0
+    );
 };
 
 
@@ -356,6 +481,16 @@ export const fetchProducts = async (): Promise<MenuProduct[]> => {
           "dish_type",
         ]);
 
+        const categoryRecord =
+          product.category && typeof product.category === "object"
+            ? (product.category as Record<string, unknown>)
+            : null;
+        const normalizedCategoryName =
+          categoryName ||
+          (categoryRecord
+            ? getStringValue(categoryRecord, ["name", "title", "category_name"])
+            : "");
+
         const description = getStringValue(product, [
           "description",
           "short_description",
@@ -385,18 +520,44 @@ export const fetchProducts = async (): Promise<MenuProduct[]> => {
           product.optional_addons ??
           product.extras
         );
+        const customizations = normalizeMenuCustomizations(
+          product.customizations
+        );
+        const dietaryType =
+          getStringValue(product, ["dietary_type", "dietary"], "veg");
+        const servingSize =
+          getStringValue(product, ["serving_size", "serving"], "per_item");
 
         return {
           id: getNumberValue(product, ["id", "product_id", "food_id", "menu_id"]),
           name: productName,
+          name_en: getStringValue(product, ["name_en"], productName),
           name_bengali: bengaliProductName || undefined,
           description: description || "Fresh and tasty",
           description_bengali: bengaliDescription || undefined,
+          dietary_type:
+            dietaryType === "non_veg" ? "non_veg" : "veg",
+          gst_applicable: getBooleanValue(
+            product,
+            ["gst_applicable", "gst", "has_gst"],
+            false
+          ),
+          customizations,
+          serving_size:
+            servingSize === "single_plate" ||
+            servingSize === "family_pack"
+              ? servingSize
+              : "per_item",
+          serving_capacity: getNumberValue(
+            product,
+            ["serving_capacity", "capacity"],
+            0
+          ) || undefined,
           price: getNumberValue(product, ["price", "amount", "unit_price", "total_price"]),
           image: imageValue || "",
           rating: getNumberValue(product, ["rating", "avg_rating"], 4.5),
           category_id: getNumberValue(product, ["category_id", "categoryId", "type_id"], 0),
-          category_name: categoryName || undefined,
+          category_name: normalizedCategoryName || undefined,
           variants,
           addOns,
         };

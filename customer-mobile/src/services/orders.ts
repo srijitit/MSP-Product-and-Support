@@ -280,6 +280,7 @@ export async function createCustomerOrder(input: CreateOrderInput): Promise<Crea
           ? {
               variant: item.configuration.variant,
               add_ons: item.configuration.addOns,
+              customizations: item.configuration.customizations,
             }
           : undefined,
         special_instructions: item.notes ?? "",

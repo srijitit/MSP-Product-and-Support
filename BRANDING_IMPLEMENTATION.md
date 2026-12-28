@@ -29,6 +29,9 @@ Central configuration:
 The customer app uses the centralized values for colors, typography, name,
 tagline, logo, and banner.
 
+Runtime brand metadata is loaded from `GET /api/brand-settings`. The customer
+app keeps the central MSP values as a fallback if the API is unavailable.
+
 Implemented surfaces:
 
 - Customer header: official logo and banner treatment.
@@ -54,10 +57,19 @@ The Laravel configuration stores the brand name, tagline, colors, typography,
 and official asset paths. `brand.css` exposes CSS variables and Tailwind v4
 `@theme` tokens.
 
+Editable tagline, banner URL, and active announcement metadata are stored in
+the `store_settings` PostgreSQL-compatible table. The admin settings form at
+`/admin/settings` supports WebP/SVG upload with preview. Public settings are
+cached for five minutes and returned with public cache, stale-while-revalidate,
+and ETag headers.
+
 Implemented surfaces:
 
 - Admin login page uses the official logo.
-- Admin dashboard header uses the official logo.
+- Admin dashboard sidebar uses the official responsive WebP logo and dynamic
+  tagline/announcement.
+- Admin login page uses the official responsive WebP logo and dynamic metadata.
+- Printable order pages include an MSP invoice header and fallback asset.
 - Every admin page includes the official favicon and theme color through
   `resources/views/admin/_brand-head.blade.php`.
 - Official assets are stored in

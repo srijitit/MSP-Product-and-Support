@@ -14,11 +14,13 @@ import {
   View,
 } from "react-native";
 import FoodCard from "../../components/FoodCard";
+import { BrandBanner } from "../../components/BrandBanner";
 import { brandConfig } from "../../constants/brand";
 import { MenuSkeleton } from "../../components/SkeletonLoader";
 import { MaxContentWidth, Radius, ThemeTokens } from "../../constants/theme";
 import { CartContext } from "../../context/CartContext";
 import { deliveryStatusLabels, useOrders } from "../../context/OrderContext";
+import { useBrand } from "../../context/BrandContext";
 import {
   fetchCategories,
   fetchProducts,
@@ -42,6 +44,7 @@ const getCategoryIcon = (category: CategoryItem) => {
 };
 
 export default function HomeScreen() {
+  const { brand } = useBrand();
   const cart = useContext(CartContext);
   const { latestOrder } = useOrders();
   const [categories, setCategories] = useState<CategoryItem[]>([]);
@@ -238,8 +241,7 @@ export default function HomeScreen() {
             </View>
 
             <View style={styles.brandRow}>
-              <Image
-                source={brandConfig.assets.banner}
+              <BrandBanner
                 style={styles.bannerImage}
                 contentFit="cover"
                 accessibilityLabel="MSP Products and Publishing header banner"
@@ -253,12 +255,18 @@ export default function HomeScreen() {
                 />
               </View>
               <View style={styles.brandText}>
-                <Text style={styles.brandName}>{brandConfig.name}</Text>
+                <Text style={styles.brandName}>{brand.name}</Text>
                 <Text style={styles.brandTagline}>
-                  {brandConfig.tagline}
+                  {brand.tagline}
                 </Text>
               </View>
             </View>
+
+            {brand.announcement ? (
+              <View style={styles.announcement} role="status">
+                <Text style={styles.announcementText}>{brand.announcement}</Text>
+              </View>
+            ) : null}
 
             <View style={styles.contactRow}>
               <Text style={styles.contactText} numberOfLines={1}>
@@ -407,13 +415,20 @@ export default function HomeScreen() {
               <FoodCard
                 key={product.id}
                 id={product.id}
-                name={product.name}
+                name={product.name_en ?? product.name}
+                nameBn={product.name_bengali}
                 description={product.description || "Fresh and tasty"}
+                descriptionBn={product.description_bengali}
                 price={String(product.price)}
                 image={String(product.image ?? "")}
                 rating={String(product.rating ?? "4.5")}
                 variants={product.variants}
                 addOns={product.addOns}
+                dietaryType={product.dietary_type}
+                gstApplicable={product.gst_applicable}
+                customizations={product.customizations}
+                servingSize={product.serving_size}
+                servingCapacity={product.serving_capacity}
               />
             ))
           )}
@@ -442,13 +457,20 @@ export default function HomeScreen() {
               <FoodCard
                 key={product.id}
                 id={product.id}
-                name={product.name}
+                name={product.name_en ?? product.name}
+                nameBn={product.name_bengali}
                 description={product.description || "Fresh and tasty"}
+                descriptionBn={product.description_bengali}
                 price={String(product.price)}
                 image={String(product.image ?? "")}
                 rating={String(product.rating ?? "4.5")}
                 variants={product.variants}
                 addOns={product.addOns}
+                dietaryType={product.dietary_type}
+                gstApplicable={product.gst_applicable}
+                customizations={product.customizations}
+                servingSize={product.serving_size}
+                servingCapacity={product.serving_capacity}
               />
             ))}
           </View>
@@ -461,10 +483,10 @@ export default function HomeScreen() {
             contentFit="contain"
             accessibilityLabel="MSP Products and Publishing logo"
           />
-          <Text style={styles.footerBrand}>{brandConfig.name}</Text>
-          <Text style={styles.footerTagline}>{brandConfig.tagline}</Text>
+          <Text style={styles.footerBrand}>{brand.name}</Text>
+          <Text style={styles.footerTagline}>{brand.tagline}</Text>
           <Text style={styles.footerCopyright}>
-            © {new Date().getFullYear()} {brandConfig.name}
+            © {new Date().getFullYear()} {brand.name}
           </Text>
         </View>
 
@@ -628,6 +650,20 @@ const styles = StyleSheet.create({
     fontStyle: "italic",
     fontWeight: "600",
     marginTop: 3,
+  },
+  announcement: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: Radius.md,
+    backgroundColor: ThemeTokens.primarySoft,
+  },
+  announcementText: {
+    color: ThemeTokens.text,
+    fontSize: 13,
+    fontWeight: "700",
+    textAlign: "center",
   },
   contactRow: {
     flexDirection: "row",

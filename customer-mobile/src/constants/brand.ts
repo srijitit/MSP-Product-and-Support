@@ -28,12 +28,22 @@ export const brandConfig = {
     },
   },
   assets: {
-    logo: require("../../assets/images/restaurant-logo.jpeg"),
-    banner: require("../../assets/images/restaurant-logo.jpeg"),
+    logo: require("../../assets/images/msp-logo.webp"),
+    banner: require("../../assets/images/msp-banner.webp"),
+  },
+  assetVariants: {
+    logo: [
+      require("../../assets/images/msp-logo-480.webp"),
+      require("../../assets/images/msp-logo-960.webp"),
+    ],
+    banner: [
+      require("../../assets/images/msp-banner-480.webp"),
+      require("../../assets/images/msp-banner-960.webp"),
+    ],
   },
   assetPaths: {
-    logo: "../../assets/images/restaurant-logo.jpeg",
-    banner: "../../assets/images/restaurant-logo.jpeg",
+    logo: "../../assets/images/msp-logo.webp",
+    banner: "../../assets/images/msp-banner.webp",
   },
 } as const;
 

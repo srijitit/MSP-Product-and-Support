@@ -28,6 +28,15 @@ export type CartConfiguration = {
     name: string;
     price: number;
   }[];
+  customizations: {
+    id: string;
+    name: string;
+    option: {
+      id: string;
+      name: string;
+      price: number;
+    };
+  }[];
 };
 
 export type FoodItem = {
@@ -105,6 +114,42 @@ const normalizeConfiguration = (
         Boolean(addOn)
     );
 
+  const customizations = Array.isArray(value.customizations)
+    ? value.customizations
+    : [];
+
+  const normalizedCustomizations = customizations
+    .filter(isRecord)
+    .map((customization) => {
+      const id = getString(customization.id);
+      const name = getString(customization.name);
+      if (!id || !name || !isRecord(customization.option)) return null;
+
+      const optionId = getString(customization.option.id);
+      const optionName = getString(customization.option.name);
+      const optionPrice = getNumber(customization.option.price);
+      if (!optionId || !optionName || optionPrice === null) return null;
+
+      return {
+        id,
+        name,
+        option: {
+          id: optionId,
+          name: optionName,
+          price: optionPrice,
+        },
+      };
+    })
+    .filter(
+      (
+        customization
+      ): customization is {
+        id: string;
+        name: string;
+        option: { id: string; name: string; price: number };
+      } => Boolean(customization)
+    );
+
   return {
     variant: {
       id: variantId,
@@ -112,6 +157,7 @@ const normalizeConfiguration = (
       price: variantPrice,
     },
     addOns: normalizedAddOns,
+    customizations: normalizedCustomizations,
   };
 };
 
@@ -139,6 +185,12 @@ const normalizeCartItem = (value: unknown): FoodItem | null => {
     (configuration
       ? `${id}:${configuration.variant.id}:${configuration.addOns
           .map((addOn) => addOn.id)
+          .sort()
+          .join(",")}:${configuration.customizations
+          .map(
+            (customization) =>
+              `${customization.id}:${customization.option.id}`
+          )
           .sort()
           .join(",")}`
       : undefined);

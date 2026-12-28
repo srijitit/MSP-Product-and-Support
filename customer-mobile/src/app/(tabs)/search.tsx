@@ -208,13 +208,20 @@ export default function SearchScreen() {
               <FoodCard
                 key={product.id}
                 id={product.id}
-                name={product.name}
+                name={product.name_en ?? product.name}
+                nameBn={product.name_bengali}
                 description={product.description || "Fresh and tasty"}
+                descriptionBn={product.description_bengali}
                 price={String(product.price)}
                 image={String(product.image ?? "")}
                 rating={String(product.rating ?? "4.5")}
                 variants={product.variants}
                 addOns={product.addOns}
+                dietaryType={product.dietary_type}
+                gstApplicable={product.gst_applicable}
+                customizations={product.customizations}
+                servingSize={product.serving_size}
+                servingCapacity={product.serving_capacity}
               />
             ))
           )}

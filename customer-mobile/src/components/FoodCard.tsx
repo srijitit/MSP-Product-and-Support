@@ -4,29 +4,47 @@ import { useEffect, useRef, useState } from "react";
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Radius, Shadows, ThemeTokens } from "../constants/theme";
 import { useAuth } from "../context/AuthContext";
-import type { MenuAddOn, MenuVariant } from "../services/api";
+import type {
+  MenuAddOn,
+  MenuCustomization,
+  MenuVariant,
+} from "../services/api";
 import ItemCustomizationModal from "./ItemCustomizationModal";
 
 type FoodCardProps = {
   id: number;
   name: string;
+  nameBn?: string;
   description: string;
+  descriptionBn?: string;
   price: string;
   image: string;
   rating: string;
   variants?: MenuVariant[];
   addOns?: MenuAddOn[];
+  dietaryType?: "veg" | "non_veg";
+  gstApplicable?: boolean;
+  customizations?: MenuCustomization[];
+  servingSize?: "single_plate" | "family_pack" | "per_item";
+  servingCapacity?: number;
 };
 
 export default function FoodCard({
   id,
   name,
+  nameBn,
   description,
+  descriptionBn,
   price,
   image,
   rating,
   variants,
   addOns,
+  dietaryType = "veg",
+  gstApplicable = false,
+  customizations = [],
+  servingSize = "per_item",
+  servingCapacity,
 }: FoodCardProps) {
   const { customer } = useAuth();
   const [added, setAdded] = useState(false);
@@ -75,6 +93,16 @@ export default function FoodCard({
     );
   };
 
+  const servingLabel =
+    servingSize === "family_pack"
+      ? `Family pack${servingCapacity ? ` (${servingCapacity} persons)` : ""}`
+      : servingSize === "single_plate"
+        ? "Single plate"
+        : "Per item";
+  const customizationSummary = customizations
+    .map((customization) => customization.label_en)
+    .join(", ");
+
   return (
     <>
       <View style={styles.card}>
@@ -88,12 +116,56 @@ export default function FoodCard({
       <View style={styles.imageContainer}>{renderProductImage()}</View>
 
       <View style={styles.details}>
+        <View style={styles.tagRow}>
+          <View
+            style={[
+              styles.dietaryTag,
+              dietaryType === "veg"
+                ? styles.dietaryTagVeg
+                : styles.dietaryTagNonVeg,
+            ]}
+          >
+            <View
+              style={[
+                styles.dietaryDot,
+                dietaryType === "veg"
+                  ? styles.dietaryDotVeg
+                  : styles.dietaryDotNonVeg,
+              ]}
+            />
+            <Text style={styles.dietaryTagText}>
+              {dietaryType === "veg" ? "VEG" : "NON-VEG"}
+            </Text>
+          </View>
+          {gstApplicable ? (
+            <Text style={styles.gstText}>GST applicable</Text>
+          ) : null}
+        </View>
         <Text style={styles.name} numberOfLines={2}>
           {name}
         </Text>
+        {nameBn ? (
+          <Text style={styles.nameBn} numberOfLines={2}>
+            {nameBn}
+          </Text>
+        ) : null}
         <Text style={styles.description} numberOfLines={2}>
           {description}
         </Text>
+        {descriptionBn ? (
+          <Text style={styles.descriptionBn} numberOfLines={2}>
+            {descriptionBn}
+          </Text>
+        ) : null}
+
+        <View style={styles.metaRow}>
+          <Text style={styles.servingText}>{servingLabel}</Text>
+          {customizationSummary ? (
+            <Text style={styles.customizationText} numberOfLines={1}>
+              Options: {customizationSummary}
+            </Text>
+          ) : null}
+        </View>
 
         <View style={styles.ratingRow}>
           <Ionicons name="star" size={14} color={ThemeTokens.accent} />
@@ -128,6 +200,7 @@ export default function FoodCard({
         image={image}
         variants={variants}
         addOns={addOns}
+        customizations={customizations}
         onClose={() => setCustomizationVisible(false)}
         onAdded={handleAdded}
       />
@@ -189,16 +262,89 @@ const styles = StyleSheet.create({
     minWidth: 0,
     paddingLeft: 12,
   },
+  tagRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 5,
+  },
+  dietaryTag: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    borderRadius: Radius.pill,
+  },
+  dietaryTagVeg: {
+    backgroundColor: "#ECFDF3",
+  },
+  dietaryTagNonVeg: {
+    backgroundColor: "#FEF2F2",
+  },
+  dietaryDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 2,
+    borderWidth: 1,
+  },
+  dietaryDotVeg: {
+    borderColor: "#166534",
+    backgroundColor: "#22C55E",
+  },
+  dietaryDotNonVeg: {
+    borderColor: "#991B1B",
+    backgroundColor: "#EF4444",
+  },
+  dietaryTagText: {
+    color: ThemeTokens.text,
+    fontSize: 10,
+    fontWeight: "800",
+  },
+  gstText: {
+    color: ThemeTokens.textMuted,
+    fontSize: 10,
+    fontWeight: "700",
+  },
   name: {
     color: ThemeTokens.text,
     fontSize: 16,
     fontWeight: "800",
+  },
+  nameBn: {
+    color: ThemeTokens.secondary,
+    fontSize: 13,
+    fontWeight: "700",
+    marginTop: 2,
   },
   description: {
     color: ThemeTokens.textMuted,
     fontSize: 12,
     lineHeight: 17,
     marginTop: 5,
+  },
+  descriptionBn: {
+    color: ThemeTokens.textMuted,
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 3,
+  },
+  metaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 6,
+  },
+  servingText: {
+    color: ThemeTokens.textMuted,
+    fontSize: 10,
+    fontWeight: "700",
+  },
+  customizationText: {
+    flexShrink: 1,
+    color: ThemeTokens.textMuted,
+    fontSize: 10,
   },
   ratingRow: {
     flexDirection: "row",

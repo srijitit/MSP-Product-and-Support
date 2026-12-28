@@ -10,8 +10,11 @@ import {
 import { deliveryStatusLabels, useOrders } from "../context/OrderContext";
 import { Radius, Shadows, ThemeTokens } from "../constants/theme";
 import { brandConfig } from "../constants/brand";
+import { BrandBanner } from "../components/BrandBanner";
+import { useBrand } from "../context/BrandContext";
 
 export default function OrderSuccessScreen() {
+  const { brand } = useBrand();
   const params = useLocalSearchParams<{ total?: string }>();
   const total = Number(params.total ?? 0);
   const { latestOrder } = useOrders();
@@ -19,8 +22,7 @@ export default function OrderSuccessScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.card}>
-        <Image
-          source={brandConfig.assets.banner}
+        <BrandBanner
           style={styles.banner}
           contentFit="cover"
           accessibilityLabel="MSP Products and Publishing header banner"
@@ -31,7 +33,7 @@ export default function OrderSuccessScreen() {
           contentFit="contain"
           accessibilityLabel="MSP Products and Publishing logo"
         />
-        <Text style={styles.brandName}>{brandConfig.name}</Text>
+        <Text style={styles.brandName}>{brand.name}</Text>
         <Text style={styles.badge}>✅</Text>
         <Text style={styles.title}>Order placed successfully</Text>
         <Text style={styles.subtitle}>

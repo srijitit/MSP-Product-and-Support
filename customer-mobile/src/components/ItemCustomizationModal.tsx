@@ -10,7 +10,11 @@ import {
 } from "react-native";
 import { Radius, ThemeTokens } from "../constants/theme";
 import { CartContext } from "../context/CartContext";
-import type { MenuAddOn, MenuVariant } from "../services/api";
+import type {
+  MenuAddOn,
+  MenuCustomization,
+  MenuVariant,
+} from "../services/api";
 
 type ItemCustomizationModalProps = {
   visible: boolean;
@@ -20,6 +24,7 @@ type ItemCustomizationModalProps = {
   image: string;
   variants?: MenuVariant[];
   addOns?: MenuAddOn[];
+  customizations?: MenuCustomization[];
   onClose: () => void;
   onAdded: () => void;
 };
@@ -32,12 +37,15 @@ export default function ItemCustomizationModal({
   image,
   variants = [],
   addOns = [],
+  customizations = [],
   onClose,
   onAdded,
 }: ItemCustomizationModalProps) {
   const cart = useContext(CartContext);
   const [selectedVariantId, setSelectedVariantId] = useState("");
   const [selectedAddOnIds, setSelectedAddOnIds] = useState<string[]>([]);
+  const [selectedCustomizationIds, setSelectedCustomizationIds] =
+    useState<Record<string, string>>({});
 
   const availableVariants = useMemo<MenuVariant[]>(
     () =>
@@ -54,6 +62,34 @@ export default function ItemCustomizationModal({
   const selectedAddOns = addOns.filter((addOn) =>
     selectedAddOnIds.includes(addOn.id)
   );
+  const selectedCustomizationOptions = customizations
+    .map((customization) => {
+      const optionId = selectedCustomizationIds[customization.id];
+      const option = customization.options.find(
+        (candidate) => candidate.id === optionId
+      );
+
+      return option
+        ? {
+            id: customization.id,
+            name: customization.label_en,
+            option: {
+              id: option.id,
+              name: option.label_en,
+              price: option.price,
+            },
+          }
+        : null;
+    })
+    .filter(
+      (
+        customization
+      ): customization is {
+        id: string;
+        name: string;
+        option: { id: string; name: string; price: number };
+      } => Boolean(customization)
+    );
 
   const selectedVariantPrice =
     selectedVariant?.priceIsAdjustment
@@ -63,11 +99,17 @@ export default function ItemCustomizationModal({
     (total, addOn) => total + addOn.price,
     0
   );
-  const finalPrice = selectedVariantPrice + addOnPrice;
+  const customizationPrice = selectedCustomizationOptions.reduce(
+    (total, customization) => total + customization.option.price,
+    0
+  );
+  const finalPrice =
+    selectedVariantPrice + addOnPrice + customizationPrice;
 
   const resetSelections = () => {
     setSelectedVariantId(availableVariants[0]?.id ?? "");
     setSelectedAddOnIds([]);
+    setSelectedCustomizationIds({});
   };
 
   const toggleAddOn = (addOnId: string) => {
@@ -85,7 +127,14 @@ export default function ItemCustomizationModal({
       .map((addOn) => addOn.id)
       .sort()
       .join(",");
-    const configurationKey = `${id}:${selectedVariant.id}:${sortedAddOnIds}`;
+    const sortedCustomizationIds = selectedCustomizationOptions
+      .map(
+        (customization) =>
+          `${customization.id}:${customization.option.id}`
+      )
+      .sort()
+      .join(",");
+    const configurationKey = `${id}:${selectedVariant.id}:${sortedAddOnIds}:${sortedCustomizationIds}`;
 
     cart.addToCart({
       id,
@@ -104,6 +153,7 @@ export default function ItemCustomizationModal({
           name: addOn.name,
           price: addOn.price,
         })),
+        customizations: selectedCustomizationOptions,
       },
     });
 
@@ -215,6 +265,55 @@ export default function ItemCustomizationModal({
                             color={ThemeTokens.onPrimary}
                           />
                         )}
+
+                        {customizations.map((customization) => (
+                          <View key={customization.id}>
+                            <Text style={styles.sectionTitle}>
+                              {customization.label_en}
+                              {customization.label_bn
+                                ? ` / ${customization.label_bn}`
+                                : ""}
+                            </Text>
+                            {customization.options.map((option) => {
+                              const isSelected =
+                                selectedCustomizationIds[customization.id] === option.id;
+
+                              return (
+                                <TouchableOpacity
+                                  key={option.id}
+                                  accessibilityRole="radio"
+                                  accessibilityState={{ selected: isSelected }}
+                                  style={[
+                                    styles.optionRow,
+                                    isSelected && styles.optionRowSelected,
+                                  ]}
+                                  onPress={() =>
+                                    setSelectedCustomizationIds((current) => ({
+                                      ...current,
+                                      [customization.id]: option.id,
+                                    }))
+                                  }
+                                >
+                                  <View
+                                    style={[
+                                      styles.radio,
+                                      isSelected && styles.radioSelected,
+                                    ]}
+                                  >
+                                    {isSelected && <View style={styles.radioDot} />}
+                                  </View>
+                                  <Text style={styles.optionName}>
+                                    {option.label_en}
+                                    {option.label_bn ? ` / ${option.label_bn}` : ""}
+                                  </Text>
+                                  <Text style={styles.optionPrice}>
+                                    {option.price > 0 ? `+₹${option.price}` : "Included"}
+                                  </Text>
+                                </TouchableOpacity>
+                              );
+                            })}
+                          </View>
+                        ))}
                       </View>
                       <Text style={styles.optionName}>{addOn.name}</Text>
                       <Text style={styles.optionPrice}>+₹{addOn.price}</Text>
