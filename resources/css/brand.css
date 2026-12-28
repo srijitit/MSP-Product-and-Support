@@ -1,0 +1,32 @@
+:root {
+    --brand-name: "MSP PRODUCTS & PUBLISHING";
+    --brand-primary: #B7102E;
+    --brand-primary-soft: #FFF0F2;
+    --brand-secondary: #7A1F2C;
+    --brand-accent: #F2B01A;
+    --brand-background: #FFF7F1;
+    --brand-surface: #FFFFFF;
+    --brand-border: #E8DED5;
+    --brand-text: #222222;
+    --brand-text-muted: #706B67;
+    --brand-on-primary: #FFFFFF;
+    --brand-logo-url: url('/images/msp-logo.webp');
+    --brand-banner-url: url('/images/msp-banner.webp');
+    --brand-font-display: 'Noto Sans Bengali', 'Noto Sans', Spline Sans, Inter, ui-sans-serif, system-ui, sans-serif;
+    --brand-font-serif: Playfair Display, Georgia, 'Times New Roman', serif;
+}
+
+@theme {
+    --color-brand-primary: #B7102E;
+    --color-brand-primary-soft: #FFF0F2;
+    --color-brand-secondary: #7A1F2C;
+    --color-brand-accent: #F2B01A;
+    --color-brand-background: #FFF7F1;
+    --color-brand-surface: #FFFFFF;
+    --color-brand-border: #E8DED5;
+    --color-brand-text: #222222;
+    --color-brand-text-muted: #706B67;
+    --color-brand-on-primary: #FFFFFF;
+    --font-brand-display: 'Noto Sans Bengali', 'Noto Sans', Spline Sans, Inter, ui-sans-serif, system-ui, sans-serif;
+    --font-brand-serif: Playfair Display, Georgia, 'Times New Roman', serif;
+}
