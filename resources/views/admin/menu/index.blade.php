@@ -165,6 +165,31 @@
             font-weight: 700;
         }
 
+        .food-name-bn {
+            display: block;
+            margin-top: 3px;
+            color: #667085;
+            font-size: 0.82rem;
+        }
+
+        .dietary-badge {
+            display: inline-block;
+            padding: 5px 9px;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 800;
+        }
+
+        .dietary-veg {
+            background: #ecfdf3;
+            color: #166534;
+        }
+
+        .dietary-non-veg {
+            background: #fef2f2;
+            color: #b91c1c;
+        }
+
         .category-badge {
             display: inline-block;
             padding: 6px 10px;
@@ -327,9 +352,15 @@
 
                             <th>Name</th>
 
+                            <th>Dietary</th>
+
                             <th>Category</th>
 
                             <th>Price</th>
+
+                            <th>GST</th>
+
+                            <th>Serving</th>
 
                             <th>Availability</th>
 
@@ -391,10 +422,20 @@
 
                                     <span class="food-name">
 
-                                        {{ $menu->name }}
+                                        {{ $menu->name_en ?: $menu->name }}
 
                                     </span>
 
+                                    <span class="food-name-bn">
+                                        {{ $menu->name_bn ?: $menu->name }}
+                                    </span>
+
+                                </td>
+
+                                <td>
+                                    <span class="dietary-badge {{ $menu->dietary_type === 'veg' ? 'dietary-veg' : 'dietary-non-veg' }}">
+                                        {{ $menu->dietary_type === 'veg' ? 'Veg' : 'Non-Veg' }}
+                                    </span>
                                 </td>
 
 
@@ -410,7 +451,6 @@
 
                                 </td>
 
-
                                 <!-- Price -->
 
                                 <td>
@@ -421,6 +461,17 @@
 
                                     </span>
 
+                                </td>
+
+                                <td>
+                                    {{ $menu->gst_applicable ? 'Yes' : 'No' }}
+                                </td>
+
+                                <td>
+                                    {{ str_replace('_', ' ', ucfirst($menu->serving_size)) }}
+                                    @if($menu->serving_capacity)
+                                        ({{ $menu->serving_capacity }} persons)
+                                    @endif
                                 </td>
 
 
@@ -503,7 +554,7 @@
                             <tr>
 
                                 <td
-                                    colspan="8"
+                                    colspan="11"
                                     class="text-center py-5 text-muted"
                                 >
 

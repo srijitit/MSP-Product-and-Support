@@ -174,21 +174,53 @@
         </div>
 
 
-        {{-- Name --}}
+        {{-- English Name --}}
         <div class="mb-3">
 
             <label class="form-label fw-semibold">
-                Menu Item Name
+                Menu Item Name (English)
             </label>
 
             <input
                 type="text"
-                name="name"
+                name="name_en"
                 class="form-control"
                 placeholder="Example: Chicken Pizza"
-                value="{{ old('name', $menu->name) }}"
+                value="{{ old('name_en', $menu->name_en ?: $menu->name) }}"
                 required
             >
+
+        </div>
+
+        {{-- Bengali Name --}}
+        <div class="mb-3">
+
+            <label class="form-label fw-semibold">
+                Menu Item Name (Bengali)
+            </label>
+
+            <input
+                type="text"
+                name="name_bn"
+                class="form-control"
+                value="{{ old('name_bn', $menu->name_bn) }}"
+                required
+            >
+
+        </div>
+
+        {{-- Dietary Type --}}
+        <div class="mb-3">
+
+            <label class="form-label fw-semibold">
+                Dietary Type
+            </label>
+
+            <select name="dietary_type" class="form-select" required>
+                <option value="">Select dietary type</option>
+                <option value="veg" {{ old('dietary_type', $menu->dietary_type) === 'veg' ? 'selected' : '' }}>Veg</option>
+                <option value="non_veg" {{ old('dietary_type', $menu->dietary_type) === 'non_veg' ? 'selected' : '' }}>Non-Veg</option>
+            </select>
 
         </div>
 
@@ -209,6 +241,74 @@
                 placeholder="Example: 249.00"
                 value="{{ old('price', $menu->price) }}"
                 required
+            >
+
+        </div>
+
+        <div class="form-check mb-3">
+
+            <input
+                type="checkbox"
+                name="gst_applicable"
+                class="form-check-input"
+                id="gst_applicable"
+                value="1"
+                {{ old('gst_applicable', $menu->gst_applicable) ? 'checked' : '' }}
+            >
+
+            <label class="form-check-label" for="gst_applicable">
+                GST applicable
+            </label>
+
+        </div>
+
+        {{-- Customizations --}}
+        <div class="mb-3">
+
+            <label class="form-label fw-semibold">
+                Customizations (JSON)
+            </label>
+
+            <textarea
+                name="customizations"
+                class="form-control"
+                rows="7"
+            >{{ old('customizations', json_encode($menu->customizations ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) }}</textarea>
+
+            <small class="text-muted">
+                Store customization groups and options as a JSON array.
+            </small>
+
+        </div>
+
+        {{-- Serving Size --}}
+        <div class="mb-3">
+
+            <label class="form-label fw-semibold">
+                Serving Size
+            </label>
+
+            <select name="serving_size" class="form-select" required>
+                <option value="per_item" {{ old('serving_size', $menu->serving_size) === 'per_item' ? 'selected' : '' }}>Per item</option>
+                <option value="single_plate" {{ old('serving_size', $menu->serving_size) === 'single_plate' ? 'selected' : '' }}>Single plate</option>
+                <option value="family_pack" {{ old('serving_size', $menu->serving_size) === 'family_pack' ? 'selected' : '' }}>Family pack</option>
+            </select>
+
+        </div>
+
+        <div class="mb-3">
+
+            <label class="form-label fw-semibold">
+                Serving Capacity
+            </label>
+
+            <input
+                type="number"
+                name="serving_capacity"
+                class="form-control"
+                min="1"
+                max="20"
+                value="{{ old('serving_capacity', $menu->serving_capacity) }}"
             >
 
         </div>
@@ -260,6 +360,21 @@
                 Leave empty to keep the current image.
                 JPG, JPEG, PNG or WEBP. Maximum 2MB.
             </small>
+
+        </div>
+
+        {{-- Bengali Description --}}
+        <div class="mb-3">
+
+            <label class="form-label fw-semibold">
+                Description (Bengali)
+            </label>
+
+            <textarea
+                name="description_bn"
+                class="form-control"
+                rows="4"
+            >{{ old('description_bn', $menu->description_bn) }}</textarea>
 
         </div>
 
