@@ -38,6 +38,10 @@ Implemented surfaces:
 - Customer footer: official logo, brand name, tagline, and copyright.
 - Order receipt: official banner, logo, and brand name.
 - Splash/loading animation: official MSP logo.
+- Digital menu cards display English and Bengali names, strict Veg/Non-Veg
+  tags, GST status, serving size/capacity, and customization choices.
+- Customer menu search searches both English and Bengali names/descriptions.
+- Menu customization selections are retained in the cart configuration.
 - Expo app icon, Android adaptive icon, web favicon, and native splash:
   `customer-mobile/assets/images/msp-app-icon.png`,
   `customer-mobile/assets/images/msp-favicon.png`, and
@@ -70,26 +74,75 @@ Implemented surfaces:
   tagline/announcement.
 - Admin login page uses the official responsive WebP logo and dynamic metadata.
 - Printable order pages include an MSP invoice header and fallback asset.
+- Admin menu create/edit forms manage bilingual names/descriptions, dietary
+  type, GST applicability, customization JSON, and serving size/capacity.
+- Admin menu list shows bilingual names, dietary tags, GST, and serving
+  metadata.
 - Every admin page includes the official favicon and theme color through
   `resources/views/admin/_brand-head.blade.php`.
 - Official assets are stored in
-  `C:\xampp\htdocs\RestaurantApp\backend\public\images\msp-logo.jpeg` and
-  `msp-banner.jpeg`.
+  `C:\xampp\htdocs\RestaurantApp\backend\public\images\msp-logo.webp` and
+  `msp-banner.webp`, with responsive `480w` and `960w` WebP variants.
+
+## Digital menu and database
+
+The restaurant backend uses PostgreSQL for local development and production-
+equivalent testing. The active local database is `msp-DB`, configured through
+the Laravel `pgsql` connection.
+
+The `menus` table now stores:
+
+- `name_en` and `name_bn`
+- `description` and `description_bn`
+- `dietary_type` (`veg` or `non_veg`)
+- `gst_applicable`
+- `customizations` JSON
+- `serving_size` (`per_item`, `single_plate`, or `family_pack`)
+- `serving_capacity`
+
+The migration is:
+
+- `C:\xampp\htdocs\RestaurantApp\backend\database\migrations\2026_12_28_210000_add_bilingual_dietary_fields_to_menus_table.php`
+
+The bilingual catalog is seeded from the MSP Products & Publishing menu PDF
+by `Database\Seeders\RestaurantSeeder`. The seed creates five active menu
+categories and 66 unique visible menu rows:
+
+- 36 Veg items
+- 30 Non-Veg items
+- 9 family-pack rows
+- 6 GST-applicable rows
+
+The seed preserves the PDF's English and Bengali item names, prices,
+customizations, serving sizes, and GST flags. Exact duplicate catalog rows are
+collapsed by category, English name, dietary type, serving size, and serving
+capacity.
+
+The public menu API returns the new fields through `GET /api/menu`, including
+`name_en`, `name_bn`, `description_bn`, `dietary_type`, `gst_applicable`,
+`customizations`, `serving_size`, and `serving_capacity`.
 
 ## Validation
 
 Customer app:
 
-- TypeScript check passed.
-- Customer unit tests passed.
 - Expo configuration validated.
 - Home and order-success routes returned HTTP 200.
+- TypeScript check passed after menu changes.
+- Customer unit tests passed: 6/6.
+- Changed customer menu files linted with no errors.
+- Customer app server returned HTTP 200.
 
 Restaurant-admin app:
 
 - Blade templates compiled successfully.
-- Full tests were attempted but could not run because the environment does not
-  have the PDO SQLite driver.
+- Menu migration applied successfully to PostgreSQL.
+- Bilingual catalog seed completed successfully.
+- Targeted menu tests passed: 3 tests, 16 assertions.
+- Menu API returned HTTP 200 with 66 rows.
+- Admin menu page returned HTTP 200.
+- Full Laravel suite ran with 20 tests passing and two unrelated existing
+  failures: cache-header ordering and the root route redirect expectation.
 
 ## Updating the brand
 
