@@ -66,6 +66,12 @@
             color: var(--muted);
         }
 
+        .credits-link {
+            color: #9a3412;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
         .back-btn {
             border-radius: 9px;
             font-weight: 600;
@@ -173,11 +179,95 @@
         }
 
         .dietary-badge {
-            display: inline-block;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
             padding: 5px 9px;
             border-radius: 999px;
             font-size: 0.76rem;
             font-weight: 800;
+        }
+
+        .dietary-mark {
+            position: relative;
+            display: inline-block;
+            flex: 0 0 auto;
+        }
+
+        .dietary-mark-veg {
+            width: 14px;
+            height: 14px;
+            border: 2px solid #166534;
+            border-radius: 2px;
+            background: white;
+        }
+
+        .dietary-mark-veg::after {
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            background: #166534;
+            content: "";
+        }
+
+        .dietary-mark-both {
+            width: 14px;
+            height: 14px;
+            border: 1px solid #475569;
+            border-radius: 2px;
+        }
+
+        .dietary-mark-both::before,
+        .dietary-mark-both::after {
+            position: absolute;
+            top: 4px;
+            width: 3px;
+            height: 3px;
+            border-radius: 50%;
+            background: #475569;
+            content: "";
+        }
+
+        .dietary-mark-both::before {
+            left: 2px;
+        }
+
+        .dietary-mark-both::after {
+            right: 2px;
+        }
+
+        .dietary-mark-non-veg {
+            width: 0;
+            height: 0;
+            border-right: 8px solid transparent;
+            border-bottom: 14px solid #b91c1c;
+            border-left: 8px solid transparent;
+        }
+
+        .dietary-mark-non-veg::before {
+            position: absolute;
+            top: 4px;
+            left: -5px;
+            width: 0;
+            height: 0;
+            border-right: 5px solid transparent;
+            border-bottom: 9px solid white;
+            border-left: 5px solid transparent;
+            content: "";
+        }
+
+        .dietary-mark-non-veg::after {
+            position: absolute;
+            top: 7px;
+            left: -1.5px;
+            width: 3px;
+            height: 3px;
+            border-radius: 50%;
+            background: #b91c1c;
+            content: "";
         }
 
         .dietary-veg {
@@ -188,6 +278,22 @@
         .dietary-non-veg {
             background: #fef2f2;
             color: #b91c1c;
+        }
+
+        .dietary-both {
+            background: #f1f5f9;
+            color: #475569;
+        }
+
+        .archived-status {
+            display: inline-block;
+            margin-top: 5px;
+            padding: 5px 8px;
+            border-radius: 999px;
+            background: #e2e8f0;
+            color: #475569;
+            font-size: 0.74rem;
+            font-weight: 700;
         }
 
         .category-badge {
@@ -227,8 +333,8 @@
         }
 
         .unavailable {
-            background: #fef2f2;
-            color: #b91c1c;
+            background: #f1f5f9;
+            color: #64748b;
         }
 
         .hidden-status {
@@ -307,6 +413,7 @@
             <p class="text-muted mb-0">
                 Manage your restaurant menu.
             </p>
+            <a class="credits-link" href="{{ asset('image-credits.html') }}">Menu photo credits</a>
 
         </div>
 
@@ -328,6 +435,69 @@
         </div>
     </div>
 
+    <div
+        class="alert {{ $activeItemCount >= $activeItemCapLimit ? 'alert-danger' : ($activeItemCapLimit - $activeItemCount <= 10 ? 'alert-warning' : 'alert-info') }}"
+        role="status"
+    >
+        <strong>Active catalog: {{ $activeItemCount }} / {{ $activeItemCapLimit }}</strong>
+        <span class="ms-2">
+            {{ max(0, $activeItemCapLimit - $activeItemCount) }} active item slots remaining.
+        </span>
+        @if($activeItemCount >= $activeItemCapLimit)
+            <span class="d-block mt-1">The active-item limit is reached. Deactivate an item before adding or restoring another.</span>
+        @elseif($activeItemCapLimit - $activeItemCount <= 10)
+            <span class="d-block mt-1">Warning: the catalog is near its active-item limit.</span>
+        @endif
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <a
+            href="{{ route('admin.menu') }}"
+            class="btn {{ $showArchived ? 'btn-outline-secondary' : 'btn-secondary' }}"
+        >Active Menu</a>
+        <a
+            href="{{ route('admin.menu', ['archived' => 1]) }}"
+            class="btn {{ $showArchived ? 'btn-secondary' : 'btn-outline-secondary' }}"
+        >Archived</a>
+    </div>
+
+    <form method="GET" action="{{ route('admin.menu') }}" class="row g-2 mb-3">
+        @if($showArchived)
+            <input type="hidden" name="archived" value="1">
+        @endif
+        <div class="col-sm-6 col-lg-3">
+            <select name="category_id" class="form-select" aria-label="Filter by category">
+                <option value="">All categories</option>
+                @foreach($categories as $category)
+                    <option value="{{ $category->id }}" @selected(request('category_id') == $category->id)>
+                        {{ $category->name }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <select name="dietary_type" class="form-select" aria-label="Filter by dietary tag">
+                <option value="">All dietary tags</option>
+                <option value="veg" @selected(request('dietary_type') === 'veg')>Veg</option>
+                <option value="non_veg" @selected(request('dietary_type') === 'non_veg')>Non-Veg</option>
+                <option value="both" @selected(request('dietary_type') === 'both')>Both options</option>
+            </select>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <select name="is_available" class="form-select" aria-label="Filter by stock status">
+                <option value="">All stock states</option>
+                <option value="1" @selected(request('is_available') === '1')>In Stock</option>
+                <option value="0" @selected(request('is_available') === '0')>Out of Stock</option>
+            </select>
+        </div>
+        <div class="col-sm-6 col-lg-3 d-flex gap-2">
+            <button type="submit" class="btn btn-outline-dark">Filter</button>
+            <a
+                href="{{ route('admin.menu', $showArchived ? ['archived' => 1] : []) }}"
+                class="btn btn-light"
+            >Clear</a>
+        </div>
+    </form>
 
     <!-- Menu Card -->
 
@@ -381,7 +551,7 @@
                         @forelse($menus as $menu)
 
 
-                            <tr class="menu-row">
+                            <tr class="menu-row {{ $menu->archived_at ? 'table-secondary' : '' }}">
 
 
                                 <!-- Number -->
@@ -433,8 +603,13 @@
                                 </td>
 
                                 <td>
-                                    <span class="dietary-badge {{ $menu->dietary_type === 'veg' ? 'dietary-veg' : 'dietary-non-veg' }}">
-                                        {{ $menu->dietary_type === 'veg' ? 'Veg' : 'Non-Veg' }}
+                                    <span class="dietary-badge {{ $menu->dietary_type === 'veg' ? 'dietary-veg' : ($menu->dietary_type === 'non_veg' ? 'dietary-non-veg' : 'dietary-both') }}">
+                                        <span
+                                            class="dietary-mark {{ $menu->dietary_type === 'veg' ? 'dietary-mark-veg' : ($menu->dietary_type === 'non_veg' ? 'dietary-mark-non-veg' : 'dietary-mark-both') }}"
+                                            role="img"
+                                            aria-label="{{ $menu->dietary_type === 'veg' ? 'Vegetarian' : ($menu->dietary_type === 'non_veg' ? 'Non-vegetarian' : 'Vegetarian or non-vegetarian options') }}"
+                                        ></span>
+                                        {{ $menu->dietary_type === 'veg' ? 'Veg' : ($menu->dietary_type === 'non_veg' ? 'Non-Veg' : 'Both') }}
                                     </span>
                                 </td>
 
@@ -488,7 +663,7 @@
                                     @else
 
                                         <span class="unavailable">
-                                            ● Out of Stock
+                                            ● Sold Out
                                         </span>
 
                                     @endif
@@ -513,6 +688,9 @@
                                         </span>
 
                                     @endif
+                                    @if($menu->archived_at)
+                                        <span class="archived-status">Archived</span>
+                                    @endif
 
                                 </td>
 
@@ -530,15 +708,34 @@
                                             Edit
                                         </a>
 
-
-                                        {{--
-                                        <button
-                                            type="button"
-                                            class="btn btn-sm btn-outline-danger action-btn delete-btn"
-                                        >
-                                            Delete
-                                        </button>
-                                        --}}
+                                        @if($menu->archived_at)
+                                            <form method="POST" action="{{ route('admin.menu.restore', $menu) }}">
+                                                @csrf
+                                                @method('PATCH')
+                                                <button type="submit" class="btn btn-sm btn-outline-success action-btn">
+                                                    Restore
+                                                </button>
+                                            </form>
+                                        @else
+                                            <form method="POST" action="{{ route('admin.menu.availability', $menu) }}">
+                                                @csrf
+                                                @method('PATCH')
+                                                <button type="submit" class="btn btn-sm btn-outline-secondary action-btn">
+                                                    {{ $menu->is_available ? 'Out of Stock' : 'In Stock' }}
+                                                </button>
+                                            </form>
+                                            <form
+                                                method="POST"
+                                                action="{{ route('admin.menu.archive', $menu) }}"
+                                                onsubmit="return confirm('Archive this menu item?')"
+                                            >
+                                                @csrf
+                                                @method('PATCH')
+                                                <button type="submit" class="btn btn-sm btn-outline-danger action-btn">
+                                                    Archive
+                                                </button>
+                                            </form>
+                                        @endif
 
                                     </div>
 
@@ -573,6 +770,8 @@
                 </table>
 
             </div>
+
+            {{ $menus->links() }}
 
         </div>
 

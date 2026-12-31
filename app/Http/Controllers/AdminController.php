@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 class AdminController extends Controller
@@ -25,7 +26,8 @@ class AdminController extends Controller
         $admin = Admin::where('email', $request->email)->first();
 
         if ($admin && Hash::check($request->password, $admin->password)) {
-            session(['admin_id' => $admin->id]);
+            $request->session()->regenerate();
+            $request->session()->put('admin_id', $admin->id);
 
             return redirect('/admin/dashboard');
         }
@@ -40,9 +42,10 @@ class AdminController extends Controller
         ]);
     }
 
-    public function logout()
+    public function logout(Request $request)
     {
-        session()->forget('admin_id');
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
 
         return redirect()->route('admin.login');
     }
@@ -113,10 +116,15 @@ class AdminController extends Controller
             return redirect()->route('admin.login');
         }
 
-        $validated = $request->validate([
+        $validator = Validator::make($request->all(), [
             'tagline' => ['nullable', 'string', 'max:160'],
             'banner_image_url' => ['nullable', 'string', 'max:2048'],
             'active_announcement_text' => ['nullable', 'string', 'max:500'],
+            'support_phone' => ['nullable', 'string', 'regex:/^\+91[6-9]\d{9}$/'],
+            'display_phone' => ['nullable', 'string', 'max:24', 'regex:/^\+91(?:[ -]?[6-9])(?:[ -]?\d){9}$/'],
+            'whatsapp_number' => ['nullable', 'string', 'regex:/^\+[1-9]\d{7,14}$/'],
+            'whatsapp_support_greeting' => ['nullable', 'string', 'max:500'],
+            'whatsapp_order_greeting' => ['nullable', 'string', 'max:500'],
             'banner_image' => [
                 'nullable',
                 'file',
@@ -124,8 +132,33 @@ class AdminController extends Controller
                 'max:2048',
             ],
         ]);
+        $validator->after(function ($validator) use ($request): void {
+            $supportPhone = $request->input('support_phone');
+            $displayPhone = $request->input('display_phone');
 
-        $bannerImageUrl = $validated['banner_image_url'] ?: config('brand.assets.banner');
+            if (filled($supportPhone) !== filled($displayPhone)) {
+                $validator->errors()->add(
+                    'display_phone',
+                    'Enter both phone fields or leave both blank.'
+                );
+
+                return;
+            }
+
+            if (filled($supportPhone) && filled($displayPhone)) {
+                $displayE164 = '+'.preg_replace('/\D+/', '', $displayPhone);
+
+                if ($displayE164 !== $supportPhone) {
+                    $validator->errors()->add(
+                        'display_phone',
+                        'The display phone must match the support phone.'
+                    );
+                }
+            }
+        });
+        $validated = $validator->validate();
+
+        $bannerImageUrl = ($validated['banner_image_url'] ?? null) ?: config('brand.assets.banner');
 
         if ($request->hasFile('banner_image')) {
             $file = $request->file('banner_image');
@@ -145,9 +178,16 @@ class AdminController extends Controller
 
         $setting = StoreSetting::query()->firstOrNew(['id' => 1]);
         $setting->fill([
-            'tagline' => $validated['tagline'] ?: config('brand.tagline'),
+            'tagline' => ($validated['tagline'] ?? null) ?: config('brand.tagline'),
             'banner_image_url' => $bannerImageUrl,
-            'active_announcement_text' => $validated['active_announcement_text'] ?: '',
+            'active_announcement_text' => ($validated['active_announcement_text'] ?? null) ?: '',
+            'support_phone' => $validated['support_phone'] ?? null,
+            'display_phone' => $validated['display_phone'] ?? null,
+            'whatsapp_number' => $validated['whatsapp_number'] ?? null,
+            'whatsapp_support_greeting' => ($validated['whatsapp_support_greeting'] ?? null)
+                ?: StoreSetting::WHATSAPP_SUPPORT_GREETING_DEFAULT,
+            'whatsapp_order_greeting' => ($validated['whatsapp_order_greeting'] ?? null)
+                ?: StoreSetting::WHATSAPP_ORDER_GREETING_DEFAULT,
         ]);
         $setting->save();
 

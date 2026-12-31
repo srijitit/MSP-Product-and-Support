@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Category;
 use App\Models\Menu;
 use App\Models\User;
+use App\Services\MenuCatalogKey;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -52,34 +53,43 @@ class RestaurantSeeder extends Seeder
 
         Menu::query()
             ->whereNotIn('name_en', $catalogNames)
-            ->update(['is_visible' => false]);
+            ->update([
+                'is_visible' => false,
+                'is_active' => false,
+            ]);
 
         foreach ($catalog as $item) {
             $categoryId = $categoryIds[$item['category']];
+            $catalogKey = MenuCatalogKey::make(
+                $categoryId,
+                $item['name_en'],
+                $item['dietary_type'],
+                $item['serving_size'],
+                $item['serving_capacity']
+            );
 
             Menu::updateOrCreate(
+                ['catalog_key' => $catalogKey],
                 [
                     'category_id' => $categoryId,
-                    'name_en' => $item['name_en'],
-                    'dietary_type' => $item['dietary_type'],
-                    'serving_size' => $item['serving_size'],
-                    'serving_capacity' => $item['serving_capacity'],
-                ],
-                [
+                    'catalog_key' => $catalogKey,
                     'name' => $item['name_en'],
+                    'name_en' => $item['name_en'],
                     'name_bn' => $item['name_bn'],
                     'price' => $item['price'],
                     'description' => $item['description'] ?? null,
                     'description_bn' => $item['description_bn'] ?? null,
                     'dietary_type' => $item['dietary_type'],
                     'gst_applicable' => $item['gst_applicable'],
+                    'gst_rate' => $item['gst_rate'] ?? 0,
                     'customizations' => $item['customizations'],
                     'serving_size' => $item['serving_size'],
                     'serving_capacity' => $item['serving_capacity'],
                     'preparation_time' => $item['preparation_time'] ?? 20,
                     'is_available' => true,
+                    'is_active' => true,
                     'is_visible' => true,
-                    'image' => null,
+                    'archived_at' => null,
                 ]
             );
         }

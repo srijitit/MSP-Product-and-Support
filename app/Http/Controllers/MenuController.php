@@ -4,19 +4,57 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Menu;
+use App\Services\MenuActiveItemCap;
+use App\Services\MenuWriter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\ValidationException;
-use JsonException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class MenuController extends Controller
 {
-    public function index()
+    public function index(Request $request, MenuActiveItemCap $activeItemCap)
     {
-        $menus = Menu::with('category')->latest()->get();
+        $filters = $request->validate([
+            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
+            'dietary_type' => ['nullable', Rule::in(['veg', 'non_veg', 'both'])],
+            'is_available' => ['nullable', 'boolean'],
+            'archived' => ['nullable', 'boolean'],
+        ]);
+        $showArchived = $request->boolean('archived');
+        $query = Menu::with('category');
 
-        return view('admin.menu.index', compact('menus'));
+        if ($showArchived) {
+            $query->whereNotNull('archived_at');
+        } else {
+            $query->whereNull('archived_at');
+        }
+
+        if (isset($filters['category_id'])) {
+            $query->where('category_id', $filters['category_id']);
+        }
+
+        if (isset($filters['dietary_type'])) {
+            $query->where('dietary_type', $filters['dietary_type']);
+        }
+
+        if (isset($filters['is_available'])) {
+            $query->where('is_available', $request->boolean('is_available'));
+        }
+
+        $menus = $query->latest()->paginate(30)->withQueryString();
+        $categories = Category::query()->orderBy('name')->get();
+        $activeItemCount = $activeItemCap->count();
+        $activeItemCapLimit = $activeItemCap->limit();
+
+        return view('admin.menu.index', compact(
+            'menus',
+            'categories',
+            'showArchived',
+            'filters',
+            'activeItemCount',
+            'activeItemCapLimit'
+        ));
     }
 
     public function create()
@@ -34,132 +72,74 @@ class MenuController extends Controller
         $categories = Category::where('status', true)
             ->orderBy('name')
             ->get();
+        $menu->load(['itemVariants', 'itemAddons']);
+        $variants = $menu->itemVariants->map(fn ($variant): array => [
+            'id' => $variant->code,
+            'name' => $variant->name_en,
+            'name_bn' => $variant->name_bn,
+            ...($variant->price_type === 'adjustment'
+                ? ['price_adjustment' => (float) $variant->price]
+                : ['price' => (float) $variant->price]),
+        ])->all();
+        $addOns = $menu->itemAddons->map(fn ($addon): array => [
+            'id' => $addon->code,
+            'name' => $addon->name_en,
+            'name_bn' => $addon->name_bn,
+            'price' => (float) $addon->price,
+        ])->all();
 
-        return view('admin.menu.edit', compact('menu', 'categories'));
+        return view('admin.menu.edit', compact('menu', 'categories', 'variants', 'addOns'));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, MenuWriter $writer): RedirectResponse
     {
-        $validated = $request->validate([
-            'category_id' => 'required|exists:categories,id',
-            'name_en' => 'required|string|max:255',
-            'name_bn' => 'required|string|max:255',
-            'price' => 'required|numeric|min:0',
-            'description' => 'nullable|string',
-            'description_bn' => 'nullable|string',
-            'dietary_type' => 'required|in:veg,non_veg',
-            'gst_applicable' => 'nullable|boolean',
-            'customizations' => 'nullable|json',
-            'serving_size' => 'required|in:single_plate,family_pack,per_item',
-            'serving_capacity' => 'nullable|integer|min:1|max:20',
-            'preparation_time' => 'nullable|integer|min:0',
-            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
-        ]);
-
-        $menu = new Menu;
-        $menu->fill([
-            ...$validated,
-            'name' => $validated['name_en'],
-            'gst_applicable' => $request->boolean('gst_applicable'),
-            'customizations' => $this->decodeCustomizations($validated['customizations'] ?? null),
-            'is_available' => $request->has('is_available'),
-            'is_visible' => $request->has('is_visible'),
-        ]);
-
-        if ($request->hasFile('image')) {
-            $image = $request->file('image');
-
-            $imageName = time().'_'.$image->getClientOriginalName();
-
-            $image->move(
-                public_path('uploads/menu'),
-                $imageName
-            );
-
-            $menu->image = $imageName;
-        }
-
-        $menu->save();
+        $writer->save($writer->validate($request));
 
         return redirect()
             ->route('admin.menu')
             ->with('success', 'Menu item added successfully.');
     }
 
-    // update menu
-
-    public function update(Request $request, Menu $menu): RedirectResponse
+    public function update(Request $request, Menu $menu, MenuWriter $writer): RedirectResponse
     {
-        $validated = $request->validate([
-            'category_id' => 'required|exists:categories,id',
-            'name_en' => 'required|string|max:255',
-            'name_bn' => 'required|string|max:255',
-            'price' => 'required|numeric|min:0',
-            'description' => 'nullable|string',
-            'description_bn' => 'nullable|string',
-            'dietary_type' => 'required|in:veg,non_veg',
-            'gst_applicable' => 'nullable|boolean',
-            'customizations' => 'nullable|json',
-            'serving_size' => 'required|in:single_plate,family_pack,per_item',
-            'serving_capacity' => 'nullable|integer|min:1|max:20',
-            'preparation_time' => 'nullable|integer|min:0',
-            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
-        ]);
-
-        $menu->fill([
-            ...$validated,
-            'name' => $validated['name_en'],
-            'gst_applicable' => $request->boolean('gst_applicable'),
-            'customizations' => $this->decodeCustomizations($validated['customizations'] ?? null),
-            'is_available' => $request->has('is_available'),
-            'is_visible' => $request->has('is_visible'),
-        ]);
-
-        if ($request->hasFile('image')) {
-            $image = $request->file('image');
-
-            $imageName = time().'_'.$image->getClientOriginalName();
-
-            $image->move(
-                public_path('uploads/menu'),
-                $imageName
-            );
-
-            $menu->image = $imageName;
-        }
-
-        $menu->save();
+        $writer->save($writer->validate($request, partial: true), $menu);
 
         return redirect()
             ->route('admin.menu')
             ->with('success', 'Menu item updated successfully.');
     }
 
-    private function decodeCustomizations(?string $value): array
+    public function toggleAvailability(Menu $menu): RedirectResponse
     {
-        if (! $value) {
-            return [];
-        }
+        abort_if($menu->archived_at, 409);
 
-        try {
-            $customizations = json_decode($value, true, 512, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            throw ValidationException::withMessages([
-                'customizations' => 'Customizations must be valid JSON.',
-            ]);
-        }
+        $menu->is_available = ! $menu->is_available;
+        $menu->save();
 
-        $validator = Validator::make(
-            ['customizations' => $customizations],
-            ['customizations' => ['required', 'array']]
-        );
+        return redirect()->route('admin.menu')
+            ->with('success', 'Menu stock status updated.');
+    }
 
-        if ($validator->fails()) {
-            throw ValidationException::withMessages([
-                'customizations' => 'Customizations must be a JSON array.',
-            ]);
-        }
+    public function archive(Menu $menu): RedirectResponse
+    {
+        $menu->archived_at = now();
+        $menu->is_active = false;
+        $menu->save();
 
-        return $customizations;
+        return redirect()->route('admin.menu', ['archived' => 1])
+            ->with('success', 'Menu item archived.');
+    }
+
+    public function restore(Menu $menu, MenuActiveItemCap $activeItemCap): RedirectResponse
+    {
+        DB::transaction(function () use ($menu, $activeItemCap): void {
+            $activeItemCap->assertCanActivate($menu);
+            $menu->archived_at = null;
+            $menu->is_active = true;
+            $menu->save();
+        });
+
+        return redirect()->route('admin.menu')
+            ->with('success', 'Menu item restored.');
     }
 }

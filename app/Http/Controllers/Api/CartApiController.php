@@ -11,7 +11,7 @@ class CartApiController extends Controller
     public function add(Request $request)
     {
         $request->validate([
-            'menu_id' => 'required|exists:menus,id',
+            'menu_id' => 'required|exists:menu_items,id',
             'quantity' => 'required|integer|min:1',
         ]);
 
@@ -56,7 +56,7 @@ class CartApiController extends Controller
     public function remove(Request $request)
     {
         $request->validate([
-            'menu_id' => 'required|exists:menus,id',
+            'menu_id' => 'required|exists:menu_items,id',
         ]);
 
         $cart = session()->get('cart', []);

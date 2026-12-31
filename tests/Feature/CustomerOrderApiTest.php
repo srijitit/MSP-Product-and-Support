@@ -68,6 +68,7 @@ test('customer can place an order', function () {
     $response->assertCreated()
         ->assertJsonPath('status', 'pending')
         ->assertJsonPath('items.0.name', 'Lemon Tea')
+        ->assertJsonPath('payment_mode', 'cash_on_delivery')
         ->assertJsonPath('total', 8.5);
 });
 
@@ -83,5 +84,6 @@ test('customer can see the current delivery status', function () {
 
     $response->assertOk()
         ->assertJsonPath('status', 'out_for_delivery')
+        ->assertJsonPath('payment_mode', 'cash_on_delivery')
         ->assertJsonPath('status_label', 'Out for delivery');
 });

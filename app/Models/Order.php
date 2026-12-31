@@ -35,6 +35,7 @@ class Order extends Model
         'total',
         'status',
         'preparation_time',
+        'payment_mode',
     ];
 
     protected $appends = [

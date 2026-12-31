@@ -12,13 +12,14 @@ class OrderApiController extends Controller
 {
     public function store(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'customer_name' => 'required|string|max:255',
             'phone' => 'nullable|string|max:20',
             'delivery_address' => 'required|string',
             'notes' => 'nullable|string',
+            'payment_mode' => 'nullable|in:cash_on_delivery',
             'items' => 'required|array|min:1',
-            'items.*.menu_id' => 'required|exists:menus,id',
+            'items.*.menu_id' => 'required|exists:menu_items,id',
             'items.*.quantity' => 'required|integer|min:1',
         ]);
 
@@ -31,6 +32,7 @@ class OrderApiController extends Controller
             'notes' => $request->notes,
             'status' => 'pending',
             'total' => 0,
+            'payment_mode' => $validated['payment_mode'] ?? 'cash_on_delivery',
         ]);
 
         $total = 0;
@@ -62,6 +64,7 @@ class OrderApiController extends Controller
             'delivery_address' => $order->delivery_address,
             'notes' => $order->notes,
             'status' => $order->status,
+            'payment_mode' => $order->payment_mode,
             'total' => round($order->total, 2),
             'items' => $order->items->map(function ($item) {
                 return [

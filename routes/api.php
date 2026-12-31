@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Api\AdminCustomerApiController;
+use App\Http\Controllers\Api\AdminMenuApiController;
+use App\Http\Controllers\Api\AdminMenuCatalogController;
 use App\Http\Controllers\Api\BrandSettingsController;
 use App\Http\Controllers\Api\CartApiController;
 use App\Http\Controllers\Api\CategoryApiController;
@@ -30,7 +32,15 @@ Route::get('/orders', [OrderApiController::class, 'index']);
 Route::post('/orders', [OrderApiController::class, 'store']);
 Route::get('/orders/{order}', [OrderApiController::class, 'show']);
 
-Route::middleware('admin.api')->group(function () {
-    Route::get('/admin/customers', [AdminCustomerApiController::class, 'index']);
-    Route::get('/admin/customers/{customer}', [AdminCustomerApiController::class, 'show']);
+Route::prefix('admin')->middleware(['web', 'admin.api'])->group(function () {
+    Route::get('/customers', [AdminCustomerApiController::class, 'index']);
+    Route::get('/customers/{customer}', [AdminCustomerApiController::class, 'show']);
+
+    Route::post('/menus/import', [AdminMenuCatalogController::class, 'import'])
+        ->name('admin.menus.import');
+    Route::get('/menus/export', [AdminMenuCatalogController::class, 'export'])
+        ->name('admin.menus.export');
+    Route::apiResource('/menus', AdminMenuApiController::class);
+    Route::patch('/menus/{menu}/stock', [AdminMenuApiController::class, 'updateStock']);
+    Route::patch('/menus/{menu}/restore', [AdminMenuApiController::class, 'restore']);
 });

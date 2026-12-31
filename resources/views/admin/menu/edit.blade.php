@@ -220,6 +220,7 @@
                 <option value="">Select dietary type</option>
                 <option value="veg" {{ old('dietary_type', $menu->dietary_type) === 'veg' ? 'selected' : '' }}>Veg</option>
                 <option value="non_veg" {{ old('dietary_type', $menu->dietary_type) === 'non_veg' ? 'selected' : '' }}>Non-Veg</option>
+                <option value="both" {{ old('dietary_type', $menu->dietary_type) === 'both' ? 'selected' : '' }}>Both options</option>
             </select>
 
         </div>
@@ -247,6 +248,7 @@
 
         <div class="form-check mb-3">
 
+            <input type="hidden" name="gst_applicable" value="0">
             <input
                 type="checkbox"
                 name="gst_applicable"
@@ -260,6 +262,20 @@
                 GST applicable
             </label>
 
+        </div>
+
+        <div class="mb-3">
+            <label for="gst_rate" class="form-label fw-semibold">GST rate (%)</label>
+            <input
+                id="gst_rate"
+                type="number"
+                name="gst_rate"
+                class="form-control"
+                min="0"
+                max="100"
+                step="0.01"
+                value="{{ old('gst_rate', $menu->gst_rate) }}"
+            >
         </div>
 
         {{-- Customizations --}}
@@ -276,9 +292,21 @@
             >{{ old('customizations', json_encode($menu->customizations ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) }}</textarea>
 
             <small class="text-muted">
-                Store customization groups and options as a JSON array.
+                Store customization groups and options as a JSON array. Name a group Portion, Size, Variant, or Serving to show options such as Half, Full, and Family as menu badges.
             </small>
 
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label fw-semibold">Variants (JSON)</label>
+            <textarea name="variants" class="form-control" rows="4" placeholder='[{"id":"half","name":"Half","price":80},{"id":"full","name":"Full","price":140}]'>{{ old('variants', json_encode($variants, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) }}</textarea>
+            <small class="text-muted">Optional sizes and prices. Use price for a full price or price_adjustment for an amount added to the base price.</small>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label fw-semibold">Add-ons (JSON)</label>
+            <textarea name="add_ons" class="form-control" rows="4" placeholder='[{"id":"extra-paneer","name":"Extra paneer","price":25}]'>{{ old('add_ons', json_encode($addOns, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) }}</textarea>
+            <small class="text-muted">Optional extras with their additional prices.</small>
         </div>
 
         {{-- Serving Size --}}
@@ -353,7 +381,7 @@
                 type="file"
                 name="image"
                 class="form-control"
-                accept="image/*"
+                accept=".jpg,.jpeg,.png,.webp"
             >
 
             <small class="text-muted">
@@ -419,10 +447,17 @@
         <div class="form-check mb-3">
 
             <input
+                type="hidden"
+                name="is_available"
+                value="0"
+            >
+
+            <input
                 type="checkbox"
                 name="is_available"
                 class="form-check-input"
                 id="is_available"
+                value="1"
                 {{ old('is_available', $menu->is_available) ? 'checked' : '' }}
             >
 
@@ -440,10 +475,17 @@
         <div class="form-check mb-4">
 
             <input
+                type="hidden"
+                name="is_visible"
+                value="0"
+            >
+
+            <input
                 type="checkbox"
                 name="is_visible"
                 class="form-check-input"
                 id="is_visible"
+                value="1"
                 {{ old('is_visible', $menu->is_visible) ? 'checked' : '' }}
             >
 
@@ -454,6 +496,19 @@
                 Visible in Mobile App
             </label>
 
+        </div>
+
+        <div class="form-check mb-4">
+            <input type="hidden" name="is_active" value="0">
+            <input
+                type="checkbox"
+                name="is_active"
+                class="form-check-input"
+                id="is_active"
+                value="1"
+                {{ old('is_active', $menu->is_active) ? 'checked' : '' }}
+            >
+            <label class="form-check-label" for="is_active">Active in menu</label>
         </div>
 
 

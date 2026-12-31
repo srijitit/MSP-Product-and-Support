@@ -154,6 +154,83 @@
                     </div>
 
                     <div class="mb-4">
+                        <label class="form-label" for="support_phone">Support phone (E.164)</label>
+                        <input
+                            id="support_phone"
+                            name="support_phone"
+                            type="tel"
+                            inputmode="tel"
+                            maxlength="13"
+                            value="{{ old('support_phone', $brandSettings->support_phone) }}"
+                            class="form-control"
+                            placeholder="+91XXXXXXXXXX"
+                            pattern="\+91[6-9][0-9]{9}"
+                            aria-describedby="support-phone-help"
+                        >
+                        <small class="text-muted" id="support-phone-help">Use +91 followed by a valid 10-digit Indian mobile number.</small>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label" for="display_phone">Display phone</label>
+                        <input
+                            id="display_phone"
+                            name="display_phone"
+                            type="tel"
+                            inputmode="tel"
+                            maxlength="24"
+                            value="{{ old('display_phone', $brandSettings->display_phone) }}"
+                            class="form-control"
+                            placeholder="+91 XXXXX XXXXX"
+                            aria-describedby="display-phone-help"
+                        >
+                        <small class="text-muted" id="display-phone-help">Shown to customers; must represent the same number as the support phone.</small>
+                    </div>
+
+                    <h2 class="h5 mt-5 mb-3">WhatsApp ordering and support</h2>
+                    <div class="mb-4">
+                        <label class="form-label" for="whatsapp_number">WhatsApp number (E.164)</label>
+                        <input
+                            id="whatsapp_number"
+                            name="whatsapp_number"
+                            type="tel"
+                            inputmode="tel"
+                            maxlength="16"
+                            value="{{ old('whatsapp_number', $brandSettings->whatsapp_number) }}"
+                            class="form-control"
+                            placeholder="+919876543210"
+                            pattern="\+[1-9][0-9]{7,14}"
+                            aria-describedby="whatsapp-number-help"
+                        >
+                        <small class="text-muted" id="whatsapp-number-help">Use the international number with a leading +. Leave blank to hide WhatsApp actions.</small>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label" for="whatsapp_support_greeting">WhatsApp support greeting</label>
+                        <textarea
+                            id="whatsapp_support_greeting"
+                            name="whatsapp_support_greeting"
+                            rows="3"
+                            maxlength="500"
+                            class="form-control"
+                            placeholder="{{ \App\Models\StoreSetting::WHATSAPP_SUPPORT_GREETING_DEFAULT }}"
+                        >{{ old('whatsapp_support_greeting', $brandSettings->whatsapp_support_greeting) }}</textarea>
+                        <small class="text-muted">Supports the {brand} placeholder. Bengali text is supported.</small>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label" for="whatsapp_order_greeting">WhatsApp order greeting</label>
+                        <textarea
+                            id="whatsapp_order_greeting"
+                            name="whatsapp_order_greeting"
+                            rows="3"
+                            maxlength="500"
+                            class="form-control"
+                            placeholder="{{ \App\Models\StoreSetting::WHATSAPP_ORDER_GREETING_DEFAULT }}"
+                        >{{ old('whatsapp_order_greeting', $brandSettings->whatsapp_order_greeting) }}</textarea>
+                        <small class="text-muted">Supports {brand} and {order_id}; order ID, items, total, and payment mode are appended automatically.</small>
+                    </div>
+
+                    <div class="mb-4">
                         <label class="form-label" for="banner_image_url">Banner image URL</label>
                         <input
                             id="banner_image_url"

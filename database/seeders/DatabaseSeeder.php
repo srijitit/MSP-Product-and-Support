@@ -16,6 +16,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(AdminSeeder::class);
         $this->call(RestaurantSeeder::class);
+        $this->call(MenuImageSeeder::class);
         $this->call(OrderDemoSeeder::class);
     }
 }

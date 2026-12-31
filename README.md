@@ -71,3 +71,49 @@ pages include the official favicon and theme color through
 The repository-level branding guide is located at:
 
 `D:\MSP-ProductPub\margRestrantApp\BRANDING_IMPLEMENTATION.md`
+
+## Menu catalog
+
+Menu data is stored in PostgreSQL tables `categories`, `menu_items`,
+`item_variants`, and `item_addons`. The normalization migration moves existing
+variant and add-on JSON data into the related tables and can be rolled back.
+The active menu item cap defaults to 80; override it with
+`MENU_ACTIVE_ITEM_CAP`.
+
+Apply pending migrations against the intended database before serving the
+updated application:
+
+```powershell
+& 'C:\xampp\php\php.exe' artisan migrate:status
+& 'C:\xampp\php\php.exe' artisan migrate --force
+& 'C:\xampp\php\php.exe' artisan migrate:status
+```
+
+The normalization migration renames the existing `menus` table to
+`menu_items`. If `/admin/menu` reports that `menu_items` does not exist, first
+confirm the application is connected to the expected database and that
+`2026_12_31_121530_normalize_menu_catalog_tables` is pending, then apply
+migrations as above. Do not use `migrate:fresh` on a database with menu data.
+If that migration is already recorded as applied but `menu_items` is still
+missing, stop and investigate the schema/migration history before attempting
+any repair; do not mark migrations as run manually.
+
+Seed an exported CSV or JSON catalog (JSON may be an array or `{ "items": [] }`):
+
+```powershell
+npm run seed:menu -- --input "C:\path\to\menu-catalog.csv"
+```
+
+CSV option columns (`variants`, `add_ons`, and `customizations`) contain JSON
+arrays. Without `--input`, the runner reads
+`database/catalog/menu-catalog.json`. It logs inserted and updated counts and
+performs all upserts in a transaction.
+
+Admin catalog endpoints require an authenticated admin session:
+
+- `POST /api/admin/menus/import` with multipart `file` (`.csv` or `.xlsx`) and
+  optional `dry_run=1` for validation preview.
+- `GET /api/admin/menus/export?format=csv` or `format=xlsx`.
+
+The menu screen displays the global active-item counter and warns when the cap
+is reached or within ten slots.

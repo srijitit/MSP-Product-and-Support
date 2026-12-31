@@ -22,6 +22,13 @@ class BrandSettingsController extends Controller
                 'banner_image_url' => $storeSetting->banner_image_url ?: config('brand.assets.banner'),
                 'logo_image_url' => config('brand.assets.logo'),
                 'banner_fallback_url' => config('brand.assets.banner'),
+                'support_phone' => $storeSetting->support_phone ?: '',
+                'display_phone' => $storeSetting->display_phone ?: '',
+                'whatsapp_number' => $storeSetting->whatsapp_number ?: '',
+                'whatsapp_support_greeting' => $storeSetting->whatsapp_support_greeting
+                    ?: StoreSetting::WHATSAPP_SUPPORT_GREETING_DEFAULT,
+                'whatsapp_order_greeting' => $storeSetting->whatsapp_order_greeting
+                    ?: StoreSetting::WHATSAPP_ORDER_GREETING_DEFAULT,
             ];
         });
 

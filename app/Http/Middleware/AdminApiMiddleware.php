@@ -2,17 +2,20 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Admin;
 use Closure;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 class AdminApiMiddleware
 {
-    /**
-     * Handle an incoming request.
-     */
-    public function handle(Request $request, Closure $next)
+    public function handle(Request $request, Closure $next): Response
     {
-        if (! session()->has('admin_id')) {
+        $adminId = $request->session()->get('admin_id');
+
+        if (! $adminId || ! Admin::query()->whereKey($adminId)->exists()) {
+            $request->session()->forget('admin_id');
+
             return response()->json([
                 'message' => 'Unauthorized admin access.',
             ], 401);
