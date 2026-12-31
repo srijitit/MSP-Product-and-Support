@@ -8,6 +8,8 @@ const passwordSchema = z
   .regex(/[0-9]/, "Password must contain at least one number.")
   .regex(/[^A-Za-z0-9]/, "Password must contain at least one special character.");
 
+const loginPasswordSchema = z.string().min(1, "Password is required.");
+
 const emailSchema = z
   .string()
   .trim()
@@ -26,7 +28,7 @@ const phoneSchema = z
 
 export const customerLoginSchema = z.object({
   email: emailSchema,
-  password: passwordSchema,
+  password: loginPasswordSchema,
 });
 
 export const customerRegistrationSchema = z.object({

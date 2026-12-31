@@ -12,6 +12,8 @@ import { Radius, Shadows, ThemeTokens } from "../constants/theme";
 import { brandConfig } from "../constants/brand";
 import { BrandBanner } from "../components/BrandBanner";
 import { useBrand } from "../context/BrandContext";
+import WhatsAppActionButton from "../components/WhatsAppActionButton";
+import { buildOrderWhatsAppMessage } from "../services/whatsapp";
 
 export default function OrderSuccessScreen() {
   const { brand } = useBrand();
@@ -46,6 +48,18 @@ export default function OrderSuccessScreen() {
           <Text style={styles.amountLabel}>Total paid</Text>
           <Text style={styles.amountValue}>₹{Number.isFinite(total) ? total : 0}</Text>
         </View>
+
+        {latestOrder ? (
+          <WhatsAppActionButton
+            label="Send Order Details on WhatsApp"
+            message={buildOrderWhatsAppMessage(
+              latestOrder,
+              brand.name,
+              brand.whatsappOrderGreeting
+            )}
+            style={styles.whatsappButton}
+          />
+        ) : null}
 
         <TouchableOpacity
           style={styles.button}
@@ -136,7 +150,11 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     justifyContent: "center",
     alignItems: "center",
-    marginTop: 24,
+    marginTop: 14,
+  },
+  whatsappButton: {
+    width: "100%",
+    marginTop: 14,
   },
   buttonText: {
     color: ThemeTokens.onPrimary,

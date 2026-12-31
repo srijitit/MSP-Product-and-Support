@@ -3,7 +3,6 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Linking,
   NativeScrollEvent,
   NativeSyntheticEvent,
   SafeAreaView,
@@ -14,7 +13,10 @@ import {
   View,
 } from "react-native";
 import FoodCard from "../../components/FoodCard";
+import DietaryFilterBar from "../../components/DietaryFilterBar";
 import { BrandBanner } from "../../components/BrandBanner";
+import SupportPhoneLink from "../../components/SupportPhoneLink";
+import ShareMenuButton from "../../components/ShareMenuButton";
 import { brandConfig } from "../../constants/brand";
 import { MenuSkeleton } from "../../components/SkeletonLoader";
 import { MaxContentWidth, Radius, ThemeTokens } from "../../constants/theme";
@@ -27,6 +29,7 @@ import {
   type CategoryItem,
   type MenuProduct,
 } from "../../services/api";
+import { filterMenuByDiet, type DietaryFilter } from "../../services/menu-filter";
 
 const fallbackCategories: CategoryItem[] = [
   { id: 1, name: "Burgers", icon: "🍔" },
@@ -52,6 +55,7 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [dietaryFilter, setDietaryFilter] = useState<DietaryFilter>("all");
   const [activeCategoryName, setActiveCategoryName] = useState<string | null>(null);
   const scrollViewRef = useRef<ScrollView>(null);
   const categoryHeaderHeight = useRef(0);
@@ -105,10 +109,14 @@ export default function HomeScreen() {
       (total, item) => total + item.price * item.quantity,
       0
     ) ?? 0;
+  const filteredProducts = useMemo(
+    () => filterMenuByDiet(products, dietaryFilter),
+    [dietaryFilter, products]
+  );
   const derivedCategories = useMemo(() => {
     const categoryMap = new Map<string, CategoryItem>();
 
-    products.forEach((product) => {
+    filteredProducts.forEach((product) => {
       const name = product.category_name?.trim();
       if (!name || categoryMap.has(name.toLowerCase())) return;
 
@@ -119,7 +127,7 @@ export default function HomeScreen() {
     });
 
     return Array.from(categoryMap.values());
-  }, [products]);
+  }, [filteredProducts]);
 
   const visibleCategories = useMemo(
     () =>
@@ -136,7 +144,7 @@ export default function HomeScreen() {
       visibleCategories
         .map((category) => ({
           category,
-          products: products.filter((product) => {
+          products: filteredProducts.filter((product) => {
             const matchesCategoryName =
               product.category_name?.trim().toLowerCase() ===
               category.name.trim().toLowerCase();
@@ -147,10 +155,13 @@ export default function HomeScreen() {
           }),
         }))
         .filter((section) => section.products.length > 0),
-    [products, visibleCategories]
+    [filteredProducts, visibleCategories]
   );
-  const activeCategory =
-    activeCategoryName ?? categorySections[0]?.category.name ?? null;
+  const activeCategory = categorySections.some(
+    (section) => section.category.name === activeCategoryName
+  )
+    ? activeCategoryName
+    : categorySections[0]?.category.name ?? null;
 
   const scrollToCategory = (categoryName: string) => {
     const sectionPosition = sectionPositions.current.get(categoryName);
@@ -186,10 +197,6 @@ export default function HomeScreen() {
     setActiveCategoryName((current) =>
       current === nextActiveCategory ? current : nextActiveCategory
     );
-  };
-
-  const openSupport = () => {
-    void Linking.openURL("https://wa.me/917596810622");
   };
 
   return (
@@ -228,15 +235,7 @@ export default function HomeScreen() {
                   <Ionicons name="notifications-outline" size={21} color={ThemeTokens.primary} />
                   <View style={styles.notificationDot} />
                 </TouchableOpacity>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel="Contact support on WhatsApp"
-                  style={styles.supportButton}
-                  onPress={openSupport}
-                >
-                  <Ionicons name="call-outline" size={17} color={ThemeTokens.primary} />
-                  <Text style={styles.supportText}>Support</Text>
-                </TouchableOpacity>
+                <SupportPhoneLink label="Support" compact />
               </View>
             </View>
 
@@ -272,10 +271,7 @@ export default function HomeScreen() {
               <Text style={styles.contactText} numberOfLines={1}>
                 mspproductsandpublishing2025@gmail.com
               </Text>
-              <Text style={styles.contactSeparator}> | </Text>
-              <Text style={styles.contactText} numberOfLines={1}>
-                WhatsApp: 7596810622
-              </Text>
+              <SupportPhoneLink label="Call support" />
             </View>
 
             <TouchableOpacity
@@ -370,6 +366,13 @@ export default function HomeScreen() {
               </TouchableOpacity>
             ))}
           </ScrollView>
+          <DietaryFilterBar
+            value={dietaryFilter}
+            onChange={(filter) => {
+              setDietaryFilter(filter);
+              setActiveCategoryName(null);
+            }}
+          />
         </View>
 
         <View style={styles.section}>
@@ -405,13 +408,13 @@ export default function HomeScreen() {
                 <Text style={styles.retryButtonText}>Try again</Text>
               </TouchableOpacity>
             </View>
-          ) : products.length === 0 ? (
+          ) : filteredProducts.length === 0 ? (
             <View style={styles.emptyState}>
               <Ionicons name="restaurant-outline" size={34} color={ThemeTokens.primary} />
               <Text style={styles.emptyStateText}>No products available right now</Text>
             </View>
           ) : (
-            products.map((product) => (
+            filteredProducts.map((product) => (
               <FoodCard
                 key={product.id}
                 id={product.id}
@@ -421,6 +424,7 @@ export default function HomeScreen() {
                 descriptionBn={product.description_bengali}
                 price={String(product.price)}
                 image={String(product.image ?? "")}
+                isAvailable={product.is_available}
                 rating={String(product.rating ?? "4.5")}
                 variants={product.variants}
                 addOns={product.addOns}
@@ -463,6 +467,7 @@ export default function HomeScreen() {
                 descriptionBn={product.description_bengali}
                 price={String(product.price)}
                 image={String(product.image ?? "")}
+                isAvailable={product.is_available}
                 rating={String(product.rating ?? "4.5")}
                 variants={product.variants}
                 addOns={product.addOns}
@@ -485,6 +490,8 @@ export default function HomeScreen() {
           />
           <Text style={styles.footerBrand}>{brand.name}</Text>
           <Text style={styles.footerTagline}>{brand.tagline}</Text>
+          <ShareMenuButton />
+          <SupportPhoneLink label="Call support" style={styles.footerSupport} />
           <Text style={styles.footerCopyright}>
             © {new Date().getFullYear()} {brand.name}
           </Text>
@@ -586,20 +593,6 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: ThemeTokens.primary,
   },
-  supportButton: {
-    height: 38,
-    paddingHorizontal: 10,
-    borderRadius: Radius.pill,
-    backgroundColor: ThemeTokens.primarySoft,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-  },
-  supportText: {
-    color: ThemeTokens.primary,
-    fontSize: 12,
-    fontWeight: "700",
-  },
   brandRow: {
     position: "relative",
     flexDirection: "row",
@@ -668,14 +661,12 @@ const styles = StyleSheet.create({
   contactRow: {
     flexDirection: "row",
     alignItems: "center",
+    flexWrap: "wrap",
+    gap: 10,
     marginTop: 12,
   },
   contactText: {
     flexShrink: 1,
-    color: ThemeTokens.textMuted,
-    fontSize: 10,
-  },
-  contactSeparator: {
     color: ThemeTokens.textMuted,
     fontSize: 10,
   },
@@ -954,6 +945,10 @@ const styles = StyleSheet.create({
     fontStyle: "italic",
     textAlign: "center",
     marginTop: 4,
+  },
+  footerSupport: {
+    marginTop: 10,
+    justifyContent: "center",
   },
   footerCopyright: {
     color: ThemeTokens.textMuted,

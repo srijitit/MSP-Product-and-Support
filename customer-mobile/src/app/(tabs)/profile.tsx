@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import {
     Alert,
+    Linking,
     SafeAreaView,
     ScrollView,
     StyleSheet,
@@ -18,6 +19,7 @@ import {
     customerRegistrationSchema,
     type ProfileFormValues,
 } from "../../services/auth-validation";
+import { API_BASE_URL } from "../../services/api";
 import { Radius, Shadows, ThemeTokens } from "../../constants/theme";
 
 const emptyErrors = {
@@ -59,6 +61,7 @@ const menuItems = [
 export default function ProfileScreen() {
   const [isLoginMode, setIsLoginMode] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [authMessage, setAuthMessage] = useState("");
   const { customer, signIn, signOut } = useAuth();
   const { latestOrder } = useOrders();
   const [form, setForm] = useState<ProfileFormValues>({
@@ -69,10 +72,18 @@ export default function ProfileScreen() {
     password: "",
   });
   const [errors, setErrors] = useState({ ...emptyErrors });
+  const imageCreditsUrl = `${API_BASE_URL.replace(/\/api\/?$/, "")}/image-credits.html`;
+
+  const openImageCredits = () => {
+    void Linking.openURL(imageCreditsUrl).catch(() => {
+      setAuthMessage("Unable to open the menu photo credits.");
+    });
+  };
 
   const handleChange = (key: keyof typeof form, value: string) => {
     const nextForm = { ...form, [key]: value };
     setForm(nextForm);
+    setAuthMessage("");
 
     const schema = isLoginMode
       ? customerLoginSchema
@@ -118,13 +129,14 @@ export default function ProfileScreen() {
 
   const handleSubmit = async () => {
     if (!validateForm()) {
-      Alert.alert("Please fix the form", "Please correct the highlighted fields before continuing.");
+      setAuthMessage("Please correct the highlighted fields before continuing.");
       return;
     }
 
     const email = form.email.trim();
     const password = form.password;
 
+    setAuthMessage("");
     setLoading(true);
 
     try {
@@ -156,12 +168,8 @@ export default function ProfileScreen() {
       signIn(activeCustomer);
       setForm({ name: "", email: "", phone: "", address: "", password: "" });
       setErrors({ ...emptyErrors });
-      Alert.alert("Success", result.message || "Account saved successfully.");
     } catch (error) {
-      Alert.alert(
-        "Authentication failed",
-        error instanceof Error ? error.message : "Please try again."
-      );
+      setAuthMessage(error instanceof Error ? error.message : "Please try again.");
     } finally {
       setLoading(false);
     }
@@ -171,6 +179,7 @@ export default function ProfileScreen() {
     signOut();
     setForm({ name: "", email: "", phone: "", address: "", password: "" });
     setErrors({ ...emptyErrors });
+    setAuthMessage("");
     setIsLoginMode(true);
   };
 
@@ -276,6 +285,10 @@ export default function ProfileScreen() {
             <Text style={styles.logoutText}>🚪 Logout</Text>
           </TouchableOpacity>
 
+          <TouchableOpacity onPress={openImageCredits} style={styles.creditsButton}>
+            <Text style={styles.creditsLink}>Menu photo credits</Text>
+          </TouchableOpacity>
+
           <View style={{ height: 30 }} />
         </ScrollView>
       </SafeAreaView>
@@ -292,18 +305,29 @@ export default function ProfileScreen() {
               ? "Sign in to continue your orders."
               : "Create a customer account to start ordering."}
           </Text>
+          {authMessage ? (
+            <Text accessibilityRole="alert" style={styles.authMessage}>
+              {authMessage}
+            </Text>
+          ) : null}
 
           <View style={styles.modeToggle}>
             <TouchableOpacity
               style={[styles.modeButton, isLoginMode && styles.modeButtonActive]}
-              onPress={() => setIsLoginMode(true)}
+              onPress={() => {
+                setIsLoginMode(true);
+                setAuthMessage("");
+              }}
             >
               <Text style={[styles.modeButtonText, isLoginMode && styles.modeButtonTextActive]}>Login</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               style={[styles.modeButton, !isLoginMode && styles.modeButtonActive]}
-              onPress={() => setIsLoginMode(false)}
+              onPress={() => {
+                setIsLoginMode(false);
+                setAuthMessage("");
+              }}
             >
               <Text style={[styles.modeButtonText, !isLoginMode && styles.modeButtonTextActive]}>Sign Up</Text>
             </TouchableOpacity>
@@ -386,6 +410,9 @@ export default function ProfileScreen() {
             </Text>
           </TouchableOpacity>
         </View>
+        <TouchableOpacity onPress={openImageCredits} style={styles.creditsButton}>
+          <Text style={styles.creditsLink}>Menu photo credits</Text>
+        </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );
@@ -418,6 +445,12 @@ const styles = StyleSheet.create({
     color: ThemeTokens.textMuted,
     marginTop: 8,
     lineHeight: 20,
+  },
+  authMessage: {
+    color: ThemeTokens.danger,
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 12,
   },
   modeToggle: {
     flexDirection: "row",
@@ -625,5 +658,15 @@ const styles = StyleSheet.create({
     color: ThemeTokens.primary,
     fontSize: 16,
     fontWeight: "bold",
+  },
+  creditsButton: {
+    alignItems: "center",
+    padding: 16,
+  },
+  creditsLink: {
+    color: ThemeTokens.primary,
+    fontSize: 13,
+    fontWeight: "700",
+    textDecorationLine: "underline",
   },
 });

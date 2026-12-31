@@ -1,29 +1,19 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from "react";
-import { fetchLatestOrder } from "../services/orders";
-
-type DeliveryStatus = "pending" | "preparing" | "out_for_delivery" | "delivered" | "cancelled" | "canceled";
-
-type LatestOrder = {
-  id: number;
-  total: number;
-  status: DeliveryStatus;
-  estimatedTime?: string;
-  createdAt?: string;
-};
+import { fetchLatestOrder, type CreatedOrder } from "../services/orders";
 
 type OrderContextType = {
-  latestOrder: LatestOrder | null;
-  createOrder: (order: LatestOrder) => void;
+  latestOrder: CreatedOrder | null;
+  createOrder: (order: CreatedOrder) => void;
   refreshLatestOrder: () => Promise<void>;
 };
 
 const OrderContext = createContext<OrderContextType | null>(null);
-let cachedLatestOrder: LatestOrder | null = null;
+let cachedLatestOrder: CreatedOrder | null = null;
 
 export function OrderProvider({ children }: { children: ReactNode }) {
-  const [latestOrder, setLatestOrder] = useState<LatestOrder | null>(cachedLatestOrder);
+  const [latestOrder, setLatestOrder] = useState<CreatedOrder | null>(cachedLatestOrder);
 
-  const createOrder = (order: LatestOrder) => {
+  const createOrder = (order: CreatedOrder) => {
     cachedLatestOrder = order;
     setLatestOrder(order);
   };
@@ -63,7 +53,7 @@ export function useOrders() {
   return orders;
 }
 
-export const deliveryStatusLabels: Record<DeliveryStatus, string> = {
+export const deliveryStatusLabels: Record<CreatedOrder["status"], string> = {
   pending: "Order pending",
   preparing: "Preparing your order",
   out_for_delivery: "Out for delivery",

@@ -1,4 +1,13 @@
 import { Platform } from "react-native";
+import {
+  sanitizeDisplayPhone,
+  sanitizeIndianPhone,
+} from "./support-phone";
+import {
+  DEFAULT_WHATSAPP_ORDER_GREETING,
+  DEFAULT_WHATSAPP_SUPPORT_GREETING,
+  sanitizeWhatsAppNumber,
+} from "./whatsapp";
 
 export const API_BASE_URL =
   process.env.EXPO_PUBLIC_API_URL ??
@@ -145,7 +154,10 @@ const buildFullUrl = (value: string): string => {
   return value;
 };
 
-const request = async <T>(endpoint: string): Promise<T> => {
+const request = async <T>(
+  endpoint: string,
+  cache?: RequestCache
+): Promise<T> => {
   const url = `${API_BASE_URL.replace(/\/$/, "")}/${endpoint.replace(/^\//, "")}`;
 
   const response = await fetch(url, {
@@ -154,6 +166,7 @@ const request = async <T>(endpoint: string): Promise<T> => {
       Accept: "application/json",
       "Content-Type": "application/json",
     },
+    cache,
   });
 
   if (!response.ok) {
@@ -168,10 +181,15 @@ export type BrandSettings = {
   tagline: string;
   announcement: string;
   bannerUrl: string;
+  supportPhone: string | null;
+  displayPhone: string | null;
+  whatsappNumber: string | null;
+  whatsappSupportGreeting: string;
+  whatsappOrderGreeting: string;
 };
 
 export const fetchBrandSettings = async (): Promise<BrandSettings> => {
-  const payload = await request<ApiPayload>("/brand-settings");
+  const payload = await request<ApiPayload>("/brand-settings", "no-store");
   const record =
     payload && typeof payload === "object" && !Array.isArray(payload)
       ? (payload as Record<string, unknown>)
@@ -180,6 +198,11 @@ export const fetchBrandSettings = async (): Promise<BrandSettings> => {
     record.data && typeof record.data === "object" && !Array.isArray(record.data)
       ? (record.data as Record<string, unknown>)
       : record;
+
+  const supportPhone = sanitizeIndianPhone(
+    getStringValue(settings, ["support_phone"], "")
+  );
+  const configuredDisplayPhone = getStringValue(settings, ["display_phone"], "");
 
   return {
     name: getStringValue(settings, ["name", "brand_name"], "MSP PRODUCTS & PUBLISHING"),
@@ -195,6 +218,23 @@ export const fetchBrandSettings = async (): Promise<BrandSettings> => {
         ["banner_image_url", "banner_url", "banner"],
         ""
       )
+    ),
+    supportPhone,
+    displayPhone: supportPhone
+      ? sanitizeDisplayPhone(configuredDisplayPhone, supportPhone)
+      : null,
+    whatsappNumber: sanitizeWhatsAppNumber(
+      getStringValue(settings, ["whatsapp_number"], "")
+    ),
+    whatsappSupportGreeting: getStringValue(
+      settings,
+      ["whatsapp_support_greeting"],
+      DEFAULT_WHATSAPP_SUPPORT_GREETING
+    ),
+    whatsappOrderGreeting: getStringValue(
+      settings,
+      ["whatsapp_order_greeting"],
+      DEFAULT_WHATSAPP_ORDER_GREETING
     ),
   };
 };
@@ -232,6 +272,8 @@ export type MenuCustomization = {
   options: MenuCustomizationOption[];
 };
 
+export type DietaryType = "veg" | "non_veg" | "both" | "unknown";
+
 export type MenuProduct = {
   id: number;
   name: string;
@@ -239,7 +281,8 @@ export type MenuProduct = {
   name_bengali?: string;
   description?: string;
   description_bengali?: string;
-  dietary_type: "veg" | "non_veg";
+  dietary_type: DietaryType;
+  is_available: boolean;
   gst_applicable: boolean;
   customizations: MenuCustomization[];
   serving_size: "single_plate" | "family_pack" | "per_item";
@@ -523,8 +566,10 @@ export const fetchProducts = async (): Promise<MenuProduct[]> => {
         const customizations = normalizeMenuCustomizations(
           product.customizations
         );
-        const dietaryType =
-          getStringValue(product, ["dietary_type", "dietary"], "veg");
+        const dietaryType = getStringValue(
+          product,
+          ["dietary_type", "dietary"]
+        ).toLowerCase();
         const servingSize =
           getStringValue(product, ["serving_size", "serving"], "per_item");
 
@@ -536,7 +581,16 @@ export const fetchProducts = async (): Promise<MenuProduct[]> => {
           description: description || "Fresh and tasty",
           description_bengali: bengaliDescription || undefined,
           dietary_type:
-            dietaryType === "non_veg" ? "non_veg" : "veg",
+            dietaryType === "veg" ||
+            dietaryType === "non_veg" ||
+            dietaryType === "both"
+              ? dietaryType
+              : "unknown",
+          is_available: getBooleanValue(
+            product,
+            ["is_available", "available"],
+            true
+          ),
           gst_applicable: getBooleanValue(
             product,
             ["gst_applicable", "gst", "has_gst"],

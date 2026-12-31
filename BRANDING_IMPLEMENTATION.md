@@ -35,6 +35,9 @@ app keeps the central MSP values as a fallback if the API is unavailable.
 Implemented surfaces:
 
 - Customer header: official logo and banner treatment.
+- Customer header, checkout assistance, footer, and live order tracking use
+  the configurable support phone for tap-to-call links. Web displays the
+  formatted number with a Copy Number action.
 - Customer footer: official logo, brand name, tagline, and copyright.
 - Order receipt: official banner, logo, and brand name.
 - Splash/loading animation: official MSP logo.
@@ -67,6 +70,12 @@ the `store_settings` PostgreSQL-compatible table. The admin settings form at
 cached for five minutes and returned with public cache, stale-while-revalidate,
 and ETag headers.
 
+The admin settings form also stores `support_phone` in Indian E.164 format
+(`+91` followed by a valid 10-digit mobile number) and a matching
+`display_phone`. Both are returned by the cached public brand-settings API.
+The customer app validates phone data before constructing a `tel:` URI; no
+support number is hardcoded in the frontend.
+
 Implemented surfaces:
 
 - Admin login page uses the official logo.
@@ -90,19 +99,28 @@ The restaurant backend uses PostgreSQL for local development and production-
 equivalent testing. The active local database is `msp-DB`, configured through
 the Laravel `pgsql` connection.
 
-The `menus` table now stores:
+The normalized catalog uses:
 
-- `name_en` and `name_bn`
-- `description` and `description_bn`
-- `dietary_type` (`veg` or `non_veg`)
-- `gst_applicable`
-- `customizations` JSON
-- `serving_size` (`per_item`, `single_plate`, or `family_pack`)
-- `serving_capacity`
+- `categories` for menu categories
+- `menu_items` for bilingual names/descriptions, dietary type, active and
+  availability flags, and GST applicability/rate
+- `item_variants` for plate/half/full/family-pack prices
+- `item_addons` for add-on choices
 
-The migration is:
+The schema migrations rename the legacy `menus` table, backfill existing JSON
+options into normalized child tables, and remove the legacy option columns.
+They are reversible in reverse order:
 
 - `C:\xampp\htdocs\RestaurantApp\backend\database\migrations\2026_12_28_210000_add_bilingual_dietary_fields_to_menus_table.php`
+- `C:\xampp\htdocs\RestaurantApp\backend\database\migrations\2026_12_31_121530_normalize_menu_catalog_tables.php`
+- `C:\xampp\htdocs\RestaurantApp\backend\database\migrations\2026_12_31_121531_backfill_normalized_menu_options.php`
+- `C:\xampp\htdocs\RestaurantApp\backend\database\migrations\2026_12_31_121532_remove_legacy_menu_option_columns.php`
+- `C:\xampp\htdocs\RestaurantApp\backend\database\migrations\2026_12_31_184100_add_support_phone_fields_to_store_settings.php`
+
+The configurable active-item cap defaults to 80 (`MENU_ACTIVE_ITEM_CAP`).
+Catalog imports and admin changes that would exceed the cap are rejected.
+The admin menu list shows the current count and warns when the cap is reached
+or within ten items.
 
 The bilingual catalog is seeded from the MSP Products & Publishing menu PDF
 by `Database\Seeders\RestaurantSeeder`. The seed creates five active menu
@@ -117,6 +135,12 @@ The seed preserves the PDF's English and Bengali item names, prices,
 customizations, serving sizes, and GST flags. Exact duplicate catalog rows are
 collapsed by category, English name, dietary type, serving size, and serving
 capacity.
+
+For a structured CSV/JSON catalog export, run
+`npm run seed:menu -- --input "C:\path\to\menu-catalog.csv"` from the backend.
+The upsert is transactional and reports inserted and updated counts. The
+`Menu Catalog (Draft)` export was not present in the repository when this
+pipeline was implemented, so it must be supplied as the input file.
 
 The public menu API returns the new fields through `GET /api/menu`, including
 `name_en`, `name_bn`, `description_bn`, `dietary_type`, `gst_applicable`,
@@ -136,13 +160,14 @@ Customer app:
 Restaurant-admin app:
 
 - Blade templates compiled successfully.
-- Menu migration applied successfully to PostgreSQL.
-- Bilingual catalog seed completed successfully.
-- Targeted menu tests passed: 3 tests, 16 assertions.
-- Menu API returned HTTP 200 with 66 rows.
-- Admin menu page returned HTTP 200.
-- Full Laravel suite ran with 20 tests passing and two unrelated existing
-  failures: cache-header ordering and the root route redirect expectation.
+- Normalized menu migrations applied, rolled back, and reapplied successfully
+  on an isolated SQLite database.
+- Catalog runner type-check and isolated SQLite idempotency check passed.
+- Targeted menu/order/seeder/catalog tests passed: 11 tests, 79 assertions
+  (one image test skipped because GD WebP support is unavailable).
+- Full Laravel suite: 27 passed, with two pre-existing failures for cache-header
+  ordering and the root route redirect expectation; one image test was skipped
+  because GD WebP support is unavailable.
 
 ## Updating the brand
 

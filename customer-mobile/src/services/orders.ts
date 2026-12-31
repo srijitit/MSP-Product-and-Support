@@ -13,12 +13,22 @@ type CreateOrderInput = {
   address: string;
   landmark?: string;
   items: FoodItem[];
+  paymentMode: "cash_on_delivery";
+};
+
+export type CreatedOrderItem = {
+  name: string;
+  quantity: number;
+  price: number;
+  total?: number;
 };
 
 export type CreatedOrder = {
   id: number;
   status: "pending" | "preparing" | "out_for_delivery" | "delivered" | "cancelled" | "canceled";
   total: number;
+  paymentMode?: string;
+  items?: CreatedOrderItem[];
   estimatedTime?: string;
   createdAt?: string;
 };
@@ -123,11 +133,39 @@ const normalizeOrderPayload = (payload: unknown, expectedId?: number): CreatedOr
     order.order_date,
     order.orderDate
   );
+  const rawItems = Array.isArray(order.items) ? order.items : [];
+  const items: CreatedOrderItem[] = rawItems.flatMap((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+    const itemRecord = item as Record<string, unknown>;
+    const menu =
+      itemRecord.menu && typeof itemRecord.menu === "object"
+        ? (itemRecord.menu as Record<string, unknown>)
+        : {};
+    const quantity = Number(itemRecord.quantity ?? 0);
+    const price = Number(itemRecord.price ?? 0);
+    const total = Number(itemRecord.total ?? itemRecord.line_total);
+    const name = getStringValue(itemRecord, ["name", "item_name"]) ||
+      getStringValue(menu, ["name", "name_en", "name_bengali"]);
+
+    if (!name || !Number.isFinite(quantity) || quantity < 1 || !Number.isFinite(price)) {
+      return [];
+    }
+
+    return [{
+      name,
+      quantity,
+      price,
+      total: Number.isFinite(total) ? total : undefined,
+    }];
+  });
 
   return {
     id,
     total: Number(order.total ?? order.total_amount ?? 0),
     status: normalizeOrderStatus(order.status),
+    paymentMode: getStringValue(order, ["payment_mode", "paymentMode"]) ||
+      "cash_on_delivery",
+    items,
     estimatedTime: estimatedTime || undefined,
     createdAt: createdAt || undefined,
   };
@@ -272,6 +310,7 @@ export async function createCustomerOrder(input: CreateOrderInput): Promise<Crea
       phone: input.phone ?? "",
       delivery_address: input.address,
       landmark: input.landmark ?? "",
+      payment_mode: input.paymentMode,
       items: input.items.map((item) => ({
         menu_id: item.id,
         quantity: item.quantity,

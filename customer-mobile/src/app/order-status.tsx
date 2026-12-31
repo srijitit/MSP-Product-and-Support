@@ -12,6 +12,10 @@ import {
 import { useOrders } from "../context/OrderContext";
 import { fetchLatestOrder, fetchOrderById } from "../services/orders";
 import { Radius, Shadows, ThemeTokens } from "../constants/theme";
+import SupportPhoneLink from "../components/SupportPhoneLink";
+import WhatsAppActionButton from "../components/WhatsAppActionButton";
+import { useBrand } from "../context/BrandContext";
+import { buildOrderWhatsAppMessage } from "../services/whatsapp";
 
 type Stage = {
   key: string;
@@ -133,6 +137,7 @@ function OrderProgress({ currentStageIndex, progress }: { currentStageIndex: num
 }
 
 export default function OrderStatusScreen() {
+  const { brand } = useBrand();
   const { latestOrder, createOrder, refreshLatestOrder } = useOrders();
   const blinkOpacity = useRef(new Animated.Value(1)).current;
   const pulseScale = useRef(new Animated.Value(1)).current;
@@ -214,6 +219,8 @@ export default function OrderStatusScreen() {
         if (
           nextOrder.status !== latestOrder?.status ||
           nextOrder.total !== latestOrder?.total ||
+          nextOrder.paymentMode !== latestOrder?.paymentMode ||
+          JSON.stringify(nextOrder.items) !== JSON.stringify(latestOrder?.items) ||
           nextOrder.estimatedTime !== latestOrder?.estimatedTime ||
           nextOrder.createdAt !== latestOrder?.createdAt
         ) {
@@ -323,6 +330,24 @@ export default function OrderStatusScreen() {
               </View>
             </View>
 
+            {brand.supportPhone ? (
+              <View style={styles.supportCard}>
+                <Text style={styles.supportTitle}>
+                  Need help with your order? Call Kitchen
+                </Text>
+                <SupportPhoneLink label="Call Kitchen" />
+              </View>
+            ) : null}
+            <WhatsAppActionButton
+              label="Send Order Details on WhatsApp"
+              message={buildOrderWhatsAppMessage(
+                latestOrder,
+                brand.name,
+                brand.whatsappOrderGreeting
+              )}
+              style={styles.orderWhatsAppButton}
+            />
+
             <OrderProgress currentStageIndex={currentStageIndex} progress={progress} />
 
             <View style={styles.timelineCard}>
@@ -431,6 +456,25 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 18,
     elevation: 6,
+  },
+  supportCard: {
+    marginHorizontal: 20,
+    marginBottom: 14,
+    padding: 16,
+    borderRadius: Radius.lg,
+    backgroundColor: ThemeTokens.surface,
+    borderWidth: 1,
+    borderColor: ThemeTokens.border,
+    gap: 8,
+  },
+  supportTitle: {
+    color: ThemeTokens.text,
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  orderWhatsAppButton: {
+    marginHorizontal: 20,
+    marginBottom: 14,
   },
   summaryHeader: {
     flexDirection: "row",

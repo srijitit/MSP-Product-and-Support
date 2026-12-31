@@ -12,6 +12,8 @@ import {
   View,
 } from "react-native";
 import { Radius, ThemeTokens } from "../constants/theme";
+import SupportPhoneLink from "./SupportPhoneLink";
+import { useBrand } from "../context/BrandContext";
 import type { FoodItem } from "../context/CartContext";
 import {
   checkoutSchema,
@@ -48,6 +50,7 @@ export default function CheckoutModal({
   onClose,
   onConfirm,
 }: CheckoutModalProps) {
+  const { brand } = useBrand();
   const [stage, setStage] = useState<"form" | "summary">("form");
   const [form, setForm] = useState<CheckoutFormValues>({
     name: initialName,
@@ -170,6 +173,17 @@ export default function CheckoutModal({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.content}
           >
+            {brand.supportPhone ? (
+              <View style={styles.supportBanner}>
+                <View style={styles.supportBannerText}>
+                  <Text style={styles.supportTitle}>Need help with checkout?</Text>
+                  <Text style={styles.supportDescription}>
+                    Call us if you need help placing your order.
+                  </Text>
+                </View>
+                <SupportPhoneLink label="Call support" />
+              </View>
+            ) : null}
             {stage === "form" ? (
               <>
                 <Text style={styles.label}>Customer name</Text>
@@ -287,6 +301,10 @@ export default function CheckoutModal({
                     </View>
                     <View style={styles.divider} />
                     <View style={styles.billRow}>
+                      <Text style={styles.billLabel}>Payment mode</Text>
+                      <Text style={styles.billValue}>Cash on delivery</Text>
+                    </View>
+                    <View style={styles.billRow}>
                       <Text style={styles.totalLabel}>Total</Text>
                       <Text style={styles.totalValue}>₹{total}</Text>
                     </View>
@@ -395,6 +413,25 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingBottom: 18,
+  },
+  supportBanner: {
+    padding: 13,
+    marginBottom: 12,
+    borderRadius: Radius.md,
+    backgroundColor: ThemeTokens.primarySoft,
+    gap: 8,
+  },
+  supportBannerText: {
+    gap: 3,
+  },
+  supportTitle: {
+    color: ThemeTokens.text,
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  supportDescription: {
+    color: ThemeTokens.textMuted,
+    fontSize: 12,
   },
   label: {
     color: ThemeTokens.text,

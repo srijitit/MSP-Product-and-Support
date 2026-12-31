@@ -9,6 +9,7 @@ import {
     View,
 } from "react-native";
 import FoodCard from "../../components/FoodCard";
+import DietaryFilterBar from "../../components/DietaryFilterBar";
 import { MenuSkeleton } from "../../components/SkeletonLoader";
 import { Radius, ThemeTokens } from "../../constants/theme";
 import {
@@ -17,6 +18,7 @@ import {
     type CategoryItem,
     type MenuProduct,
 } from "../../services/api";
+import { filterMenuByDiet, type DietaryFilter } from "../../services/menu-filter";
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -27,6 +29,7 @@ export default function SearchScreen() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [dietaryFilter, setDietaryFilter] = useState<DietaryFilter>("all");
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [products, setProducts] = useState<MenuProduct[]>([]);
   const [loading, setLoading] = useState(true);
@@ -89,7 +92,7 @@ export default function SearchScreen() {
         category.name.toLocaleLowerCase() ===
         selectedCategory?.toLocaleLowerCase()
     )?.id;
-    return products.filter((product) => {
+    return filterMenuByDiet(products, dietaryFilter).filter((product) => {
       const searchableText = normalizeSearchText(
         [
           product.name,
@@ -111,7 +114,7 @@ export default function SearchScreen() {
 
       return matchesSearch && matchesCategory;
     });
-  }, [categories, debouncedSearch, products, selectedCategory]);
+  }, [categories, debouncedSearch, dietaryFilter, products, selectedCategory]);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -185,6 +188,7 @@ export default function SearchScreen() {
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Menu Items</Text>
+          <DietaryFilterBar value={dietaryFilter} onChange={setDietaryFilter} />
 
           {loading ? (
             <MenuSkeleton />
@@ -214,6 +218,7 @@ export default function SearchScreen() {
                 descriptionBn={product.description_bengali}
                 price={String(product.price)}
                 image={String(product.image ?? "")}
+                isAvailable={product.is_available}
                 rating={String(product.rating ?? "4.5")}
                 variants={product.variants}
                 addOns={product.addOns}

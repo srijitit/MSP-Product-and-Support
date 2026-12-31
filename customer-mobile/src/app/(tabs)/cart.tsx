@@ -85,6 +85,7 @@ export default function CartScreen() {
       address: details.address,
       landmark: details.landmark,
       items: cartItems,
+      paymentMode: "cash_on_delivery",
     });
 
     createOrder(order);
