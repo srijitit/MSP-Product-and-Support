@@ -77,15 +77,21 @@ export default function CartScreen() {
     );
   };
 
-  const handleConfirm = async (details: CheckoutDetails) => {
+  const handleConfirm = async (
+    details: CheckoutDetails,
+    paymentMode: "cash_on_delivery" | "upi",
+    idempotencyKey: string
+  ) => {
     if (cartItems.length === 0) return;
     const order = await createCustomerOrder({
       customerName: details.name,
+      customerEmail: details.email || undefined,
       phone: details.phone,
       address: details.address,
       landmark: details.landmark,
       items: cartItems,
-      paymentMode: "cash_on_delivery",
+      paymentMode,
+      idempotencyKey,
     });
 
     createOrder(order);
@@ -301,6 +307,7 @@ export default function CartScreen() {
           visible
           initialName={customer?.name ?? ""}
           initialPhone={customer?.phone ?? ""}
+          initialEmail={customer?.email ?? ""}
           initialAddress={customer?.address ?? ""}
           cartItems={cartItems}
           subtotal={subtotal}

@@ -12,6 +12,7 @@ three development servers below.
 | Laravel | Backend API and admin web app | `http://localhost:8000` |
 | Vite | Backend frontend assets and hot reload | `http://localhost:5173` |
 | Expo | Customer app for web and mobile | `http://localhost:8081` |
+| Laravel queue (optional) | Sends customer order receipt emails | `emails` queue |
 
 Start PostgreSQL first. The backend `.env`
 (`C:\xampp\htdocs\RestaurantApp\backend\.env`) uses PostgreSQL, not the MySQL
@@ -63,6 +64,21 @@ commands above. The `EXPO_PUBLIC_API_URL` setting lets the phone reach the
 backend on this computer. Web menu sharing uses its current site URL; set
 `EXPO_PUBLIC_MENU_URL` to the canonical public ordering URL before starting
 Expo if native menu sharing should use the public PWA URL.
+
+### 4. Enable customer receipt emails (optional)
+
+Configure `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`,
+`MAIL_PASSWORD`, and `MAIL_FROM_ADDRESS` in the backend `.env` only. Set
+`ORDER_RECEIPTS_ENABLED=true` to enqueue an email when a customer provides an
+email address at checkout. Start a queue worker to deliver and retry messages:
+
+```powershell
+Set-Location 'C:\xampp\htdocs\RestaurantApp\backend'
+& 'C:\xampp\php\php.exe' artisan queue:work database --queue=emails --tries=3
+```
+
+SMTP credentials must never be committed or copied into source or documentation.
+Failed deliveries are retried and logged; a mail failure does not undo an order.
 
 ## First-time setup checks
 

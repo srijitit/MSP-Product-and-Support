@@ -14,6 +14,14 @@ export const checkoutSchema = z.object({
       (value) => /^[6-9]\d{9}$/.test(value),
       "Enter a valid 10-digit Indian mobile number."
     ),
+  email: z
+    .string()
+    .trim()
+    .max(254, "Email must be 254 characters or fewer.")
+    .refine(
+      (value) => value === "" || z.email().safeParse(value).success,
+      "Enter a valid email address."
+    ),
   address: z
     .string()
     .trim()
@@ -31,6 +39,7 @@ export type CheckoutDetails = z.infer<typeof checkoutSchema>;
 export type CheckoutFormValues = {
   name: string;
   phone: string;
+  email: string;
   address: string;
   landmark: string;
 };

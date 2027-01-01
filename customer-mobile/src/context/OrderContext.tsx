@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useContext, useEffect, useState } from "react";
+import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { fetchLatestOrder, type CreatedOrder } from "../services/orders";
 
 type OrderContextType = {
@@ -13,12 +13,12 @@ let cachedLatestOrder: CreatedOrder | null = null;
 export function OrderProvider({ children }: { children: ReactNode }) {
   const [latestOrder, setLatestOrder] = useState<CreatedOrder | null>(cachedLatestOrder);
 
-  const createOrder = (order: CreatedOrder) => {
+  const createOrder = useCallback((order: CreatedOrder) => {
     cachedLatestOrder = order;
     setLatestOrder(order);
-  };
+  }, []);
 
-  const refreshLatestOrder = async () => {
+  const refreshLatestOrder = useCallback(async () => {
     try {
       const nextOrder = await fetchLatestOrder();
       if (!nextOrder) {
@@ -30,11 +30,11 @@ export function OrderProvider({ children }: { children: ReactNode }) {
     } catch {
       // Keep the last known order if the refresh fails.
     }
-  };
+  }, []);
 
   useEffect(() => {
     void refreshLatestOrder();
-  }, []);
+  }, [refreshLatestOrder]);
 
   return (
     <OrderContext.Provider value={{ latestOrder, createOrder, refreshLatestOrder }}>
@@ -55,6 +55,7 @@ export function useOrders() {
 
 export const deliveryStatusLabels: Record<CreatedOrder["status"], string> = {
   pending: "Order pending",
+  pending_payment_verification: "UPI - Awaiting Verification",
   preparing: "Preparing your order",
   out_for_delivery: "Out for delivery",
   delivered: "Delivered",

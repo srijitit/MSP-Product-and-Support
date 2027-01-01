@@ -183,9 +183,13 @@ export type BrandSettings = {
   bannerUrl: string;
   supportPhone: string | null;
   displayPhone: string | null;
+  supportEmail: string | null;
+  invoiceFooterNote: string;
+  gstin: string | null;
   whatsappNumber: string | null;
   whatsappSupportGreeting: string;
   whatsappOrderGreeting: string;
+  upiEnabled: boolean;
 };
 
 export const fetchBrandSettings = async (): Promise<BrandSettings> => {
@@ -203,6 +207,7 @@ export const fetchBrandSettings = async (): Promise<BrandSettings> => {
     getStringValue(settings, ["support_phone"], "")
   );
   const configuredDisplayPhone = getStringValue(settings, ["display_phone"], "");
+  const supportEmail = getStringValue(settings, ["support_email"], "");
 
   return {
     name: getStringValue(settings, ["name", "brand_name"], "MSP PRODUCTS & PUBLISHING"),
@@ -223,6 +228,11 @@ export const fetchBrandSettings = async (): Promise<BrandSettings> => {
     displayPhone: supportPhone
       ? sanitizeDisplayPhone(configuredDisplayPhone, supportPhone)
       : null,
+    supportEmail: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail)
+      ? supportEmail
+      : null,
+    invoiceFooterNote: getStringValue(settings, ["invoice_footer_note"], ""),
+    gstin: getStringValue(settings, ["business_gstin"], "") || null,
     whatsappNumber: sanitizeWhatsAppNumber(
       getStringValue(settings, ["whatsapp_number"], "")
     ),
@@ -236,6 +246,7 @@ export const fetchBrandSettings = async (): Promise<BrandSettings> => {
       ["whatsapp_order_greeting"],
       DEFAULT_WHATSAPP_ORDER_GREETING
     ),
+    upiEnabled: getBooleanValue(settings, ["upi_enabled"]),
   };
 };
 

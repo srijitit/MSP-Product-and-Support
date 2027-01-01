@@ -16,6 +16,7 @@ import FoodCard from "../../components/FoodCard";
 import DietaryFilterBar from "../../components/DietaryFilterBar";
 import { BrandBanner } from "../../components/BrandBanner";
 import SupportPhoneLink from "../../components/SupportPhoneLink";
+import SupportEmailLink from "../../components/SupportEmailLink";
 import ShareMenuButton from "../../components/ShareMenuButton";
 import { brandConfig } from "../../constants/brand";
 import { MenuSkeleton } from "../../components/SkeletonLoader";
@@ -492,6 +493,7 @@ export default function HomeScreen() {
           <Text style={styles.footerTagline}>{brand.tagline}</Text>
           <ShareMenuButton />
           <SupportPhoneLink label="Call support" style={styles.footerSupport} />
+          <SupportEmailLink label="Email support" style={styles.footerSupport} />
           <Text style={styles.footerCopyright}>
             © {new Date().getFullYear()} {brand.name}
           </Text>

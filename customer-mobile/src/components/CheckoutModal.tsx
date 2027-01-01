@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useState } from "react";
+import * as Crypto from "expo-crypto";
+import { useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -13,6 +14,7 @@ import {
 } from "react-native";
 import { Radius, ThemeTokens } from "../constants/theme";
 import SupportPhoneLink from "./SupportPhoneLink";
+import SupportEmailLink from "./SupportEmailLink";
 import { useBrand } from "../context/BrandContext";
 import type { FoodItem } from "../context/CartContext";
 import {
@@ -22,18 +24,24 @@ import {
 } from "../services/checkout";
 
 type CheckoutField = keyof CheckoutFormValues;
+type PaymentMode = "cash_on_delivery" | "upi";
 
 type CheckoutModalProps = {
   visible: boolean;
   initialName: string;
   initialPhone: string;
+  initialEmail: string;
   initialAddress: string;
   cartItems: FoodItem[];
   subtotal: number;
   deliveryFee: number;
   total: number;
   onClose: () => void;
-  onConfirm: (details: CheckoutDetails) => Promise<void>;
+  onConfirm: (
+    details: CheckoutDetails,
+    paymentMode: PaymentMode,
+    idempotencyKey: string
+  ) => Promise<void>;
 };
 
 const emptyErrors: Partial<Record<CheckoutField, string>> = {};
@@ -42,6 +50,7 @@ export default function CheckoutModal({
   visible,
   initialName,
   initialPhone,
+  initialEmail,
   initialAddress,
   cartItems,
   subtotal,
@@ -55,14 +64,18 @@ export default function CheckoutModal({
   const [form, setForm] = useState<CheckoutFormValues>({
     name: initialName,
     phone: initialPhone,
+    email: initialEmail,
     address: initialAddress,
     landmark: "",
   });
   const [errors, setErrors] =
     useState<Partial<Record<CheckoutField, string>>>(emptyErrors);
   const [details, setDetails] = useState<CheckoutDetails | null>(null);
+  const [paymentMode, setPaymentMode] =
+    useState<PaymentMode>("cash_on_delivery");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const idempotencyKeyRef = useRef<string | null>(null);
 
   const updateField = (field: CheckoutField, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -80,6 +93,7 @@ export default function CheckoutModal({
         if (
           field === "name" ||
           field === "phone" ||
+          field === "email" ||
           field === "address" ||
           field === "landmark"
         ) {
@@ -103,7 +117,11 @@ export default function CheckoutModal({
     setSubmitError(null);
 
     try {
-      await onConfirm(details);
+      const idempotencyKey =
+        idempotencyKeyRef.current ?? Crypto.randomUUID();
+      idempotencyKeyRef.current = idempotencyKey;
+      await onConfirm(details, paymentMode, idempotencyKey);
+      idempotencyKeyRef.current = null;
       onClose();
     } catch (error) {
       setSubmitError(
@@ -173,15 +191,16 @@ export default function CheckoutModal({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.content}
           >
-            {brand.supportPhone ? (
+            {brand.supportPhone || brand.supportEmail ? (
               <View style={styles.supportBanner}>
                 <View style={styles.supportBannerText}>
                   <Text style={styles.supportTitle}>Need help with checkout?</Text>
                   <Text style={styles.supportDescription}>
-                    Call us if you need help placing your order.
+                    Contact us if you need help placing your order.
                   </Text>
                 </View>
-                <SupportPhoneLink label="Call support" />
+                {brand.supportPhone ? <SupportPhoneLink label="Call support" /> : null}
+                <SupportEmailLink label="Email support" />
               </View>
             ) : null}
             {stage === "form" ? (
@@ -211,6 +230,21 @@ export default function CheckoutModal({
                   maxLength={14}
                 />
                 {renderFieldError("phone")}
+
+                <Text style={styles.label}>Email for your receipt (optional)</Text>
+                <TextInput
+                  accessibilityLabel="Email for your receipt"
+                  style={[styles.input, errors.email && styles.inputError]}
+                  value={form.email}
+                  onChangeText={(value) => updateField("email", value)}
+                  placeholder="you@example.com"
+                  placeholderTextColor={ThemeTokens.textMuted}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoComplete="email"
+                  maxLength={254}
+                />
+                {renderFieldError("email")}
 
                 <Text style={styles.label}>Delivery address</Text>
                 <TextInput
@@ -300,10 +334,49 @@ export default function CheckoutModal({
                       <Text style={styles.billValue}>₹{deliveryFee}</Text>
                     </View>
                     <View style={styles.divider} />
-                    <View style={styles.billRow}>
-                      <Text style={styles.billLabel}>Payment mode</Text>
-                      <Text style={styles.billValue}>Cash on delivery</Text>
-                    </View>
+                    <Text style={styles.paymentLabel}>Payment mode</Text>
+                    <TouchableOpacity
+                      accessibilityRole="radio"
+                      accessibilityState={{
+                        checked: paymentMode === "cash_on_delivery",
+                      }}
+                      style={styles.paymentOption}
+                      onPress={() => {
+                        idempotencyKeyRef.current = null;
+                        setPaymentMode("cash_on_delivery");
+                      }}
+                    >
+                      <Ionicons
+                        name={paymentMode === "cash_on_delivery" ? "radio-button-on" : "radio-button-off"}
+                        size={20}
+                        color={ThemeTokens.primary}
+                      />
+                      <View style={styles.paymentOptionText}>
+                        <Text style={styles.paymentOptionTitle}>Cash on delivery</Text>
+                        <Text style={styles.paymentOptionHint}>Pay when your order arrives</Text>
+                      </View>
+                    </TouchableOpacity>
+                    {brand.upiEnabled ? (
+                      <TouchableOpacity
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: paymentMode === "upi" }}
+                        style={styles.paymentOption}
+                        onPress={() => {
+                          idempotencyKeyRef.current = null;
+                          setPaymentMode("upi");
+                        }}
+                      >
+                        <Ionicons
+                          name={paymentMode === "upi" ? "radio-button-on" : "radio-button-off"}
+                          size={20}
+                          color={ThemeTokens.primary}
+                        />
+                        <View style={styles.paymentOptionText}>
+                          <Text style={styles.paymentOptionTitle}>Direct UPI payment</Text>
+                          <Text style={styles.paymentOptionHint}>Pay the merchant directly; order confirms after verification</Text>
+                        </View>
+                      </TouchableOpacity>
+                    ) : null}
                     <View style={styles.billRow}>
                       <Text style={styles.totalLabel}>Total</Text>
                       <Text style={styles.totalValue}>₹{total}</Text>
@@ -332,7 +405,10 @@ export default function CheckoutModal({
                 <TouchableOpacity
                   accessibilityRole="button"
                   style={styles.secondaryButton}
-                  onPress={() => setStage("form")}
+                  onPress={() => {
+                    idempotencyKeyRef.current = null;
+                    setStage("form");
+                  }}
                   disabled={submitting}
                 >
                   <Text style={styles.secondaryButtonText}>Edit details</Text>
@@ -348,7 +424,11 @@ export default function CheckoutModal({
                   disabled={submitting}
                 >
                   <Text style={styles.primaryButtonText}>
-                    {submitting ? "Placing order..." : "Confirm & place order"}
+                    {submitting
+                      ? "Placing order..."
+                      : paymentMode === "upi"
+                        ? "Create order & pay via UPI"
+                        : "Confirm & place order"}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -520,6 +600,32 @@ const styles = StyleSheet.create({
     color: ThemeTokens.text,
     fontSize: 13,
     fontWeight: "700",
+  },
+  paymentLabel: {
+    color: ThemeTokens.text,
+    fontSize: 13,
+    fontWeight: "800",
+    marginBottom: 8,
+  },
+  paymentOption: {
+    minHeight: 54,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 8,
+  },
+  paymentOptionText: {
+    flex: 1,
+  },
+  paymentOptionTitle: {
+    color: ThemeTokens.text,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  paymentOptionHint: {
+    color: ThemeTokens.textMuted,
+    fontSize: 11,
+    marginTop: 2,
   },
   divider: {
     height: 1,

@@ -13,6 +13,7 @@ import { useOrders } from "../context/OrderContext";
 import { fetchLatestOrder, fetchOrderById } from "../services/orders";
 import { Radius, Shadows, ThemeTokens } from "../constants/theme";
 import SupportPhoneLink from "../components/SupportPhoneLink";
+import SupportEmailLink from "../components/SupportEmailLink";
 import WhatsAppActionButton from "../components/WhatsAppActionButton";
 import { useBrand } from "../context/BrandContext";
 import { buildOrderWhatsAppMessage } from "../services/whatsapp";
@@ -220,6 +221,8 @@ export default function OrderStatusScreen() {
           nextOrder.status !== latestOrder?.status ||
           nextOrder.total !== latestOrder?.total ||
           nextOrder.paymentMode !== latestOrder?.paymentMode ||
+          nextOrder.paymentStatus !== latestOrder?.paymentStatus ||
+          nextOrder.paymentClaimedAt !== latestOrder?.paymentClaimedAt ||
           JSON.stringify(nextOrder.items) !== JSON.stringify(latestOrder?.items) ||
           nextOrder.estimatedTime !== latestOrder?.estimatedTime ||
           nextOrder.createdAt !== latestOrder?.createdAt
@@ -240,7 +243,7 @@ export default function OrderStatusScreen() {
       isActive = false;
       clearInterval(refreshTimer);
     };
-  }, [latestOrder?.id, createOrder]);
+  }, [latestOrder, createOrder]);
 
   useEffect(() => {
     void refreshLatestOrder();
@@ -248,7 +251,8 @@ export default function OrderStatusScreen() {
 
   const currentStageIndex = getCurrentStageIndex(latestOrder?.status);
   const isCancelled = latestOrder?.status === "cancelled" || latestOrder?.status === "canceled";
-  const isPreparing = latestOrder?.status === "preparing";
+  const isPaymentVerificationPending =
+    latestOrder?.status === "pending_payment_verification";
   const progress = isCancelled ? "0%" : `${(currentStageIndex / (stages.length - 1)) * 100}%` as `${number}%`;
   const activeStage = isCancelled
     ? {
@@ -257,7 +261,14 @@ export default function OrderStatusScreen() {
         description: "Order cancelled",
         detail: "This order has been cancelled by the restaurant or admin.",
       }
-    : stages[currentStageIndex];
+    : latestOrder?.status === "pending_payment_verification"
+      ? {
+          key: "pending_payment_verification",
+          label: "Payment verification pending",
+          description: "Payment verification pending",
+          detail: "Your UPI payment is awaiting verification by the restaurant. The kitchen will confirm the order after payment is checked.",
+        }
+      : stages[currentStageIndex];
   const shouldShowEta =
     !!latestOrder?.estimatedTime &&
     (latestOrder.status === "preparing" || latestOrder.status === "out_for_delivery");
@@ -268,7 +279,16 @@ export default function OrderStatusScreen() {
       : "ETA 18 mins"
     : "";
 
-  const timelineStages = isCancelled
+  const timelineStages = isPaymentVerificationPending
+    ? [
+        {
+          key: "payment_verification",
+          label: "UPI payment verification",
+          detail: "The restaurant is checking the payment before confirming the order.",
+        },
+        ...stages.slice(1),
+      ]
+    : isCancelled
     ? [
         {
           key: "cancelled",
@@ -330,12 +350,13 @@ export default function OrderStatusScreen() {
               </View>
             </View>
 
-            {brand.supportPhone ? (
+            {brand.supportPhone || brand.supportEmail ? (
               <View style={styles.supportCard}>
                 <Text style={styles.supportTitle}>
-                  Need help with your order? Call Kitchen
+                  Need help with your order?
                 </Text>
-                <SupportPhoneLink label="Call Kitchen" />
+                {brand.supportPhone ? <SupportPhoneLink label="Call Kitchen" /> : null}
+                <SupportEmailLink label="Email support" />
               </View>
             ) : null}
             <WhatsAppActionButton
@@ -348,10 +369,18 @@ export default function OrderStatusScreen() {
               style={styles.orderWhatsAppButton}
             />
 
-            <OrderProgress currentStageIndex={currentStageIndex} progress={progress} />
+            {!isPaymentVerificationPending ? (
+              <OrderProgress currentStageIndex={currentStageIndex} progress={progress} />
+            ) : null}
 
             <View style={styles.timelineCard}>
-              <Text style={styles.timelineTitle}>{isCancelled ? "Order update" : "Delivery timeline"}</Text>
+              <Text style={styles.timelineTitle}>
+                {isCancelled
+                  ? "Order update"
+                  : isPaymentVerificationPending
+                    ? "Payment verification"
+                    : "Delivery timeline"}
+              </Text>
               {timelineStages.map((stage, index) => {
                 const isComplete = isCancelled ? false : index <= currentStageIndex;
                 const isCurrent = isCancelled ? true : index === currentStageIndex;
@@ -398,6 +427,20 @@ export default function OrderStatusScreen() {
                 );
               })}
             </View>
+            {isPaymentVerificationPending ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={styles.primaryButton}
+                onPress={() =>
+                  router.push({
+                    pathname: "/order-success",
+                    params: { total: String(latestOrder.total) },
+                  })
+                }
+              >
+                <Text style={styles.primaryButtonText}>Continue UPI payment</Text>
+              </TouchableOpacity>
+            ) : null}
           </>
         )}
       </ScrollView>

@@ -55,7 +55,10 @@ export const buildOrderWhatsAppMessage = (
         .map((item) => {
           const itemTotal =
             item.total ?? item.price * item.quantity;
-          return `• ${item.quantity} × ${item.name} — ₹${itemTotal}`;
+          const customization = item.customizationSummary
+            ? ` (${item.customizationSummary})`
+            : "";
+          return `• ${item.quantity} × ${item.name}${customization} — ₹${itemTotal}`;
         })
         .join("\n")
     : "Item details unavailable";
@@ -78,6 +81,9 @@ export const buildOrderWhatsAppMessage = (
     `Order ID: ${order.id}`,
     "Items:",
     items,
+    ...(order.deliveryFee && order.deliveryFee > 0
+      ? [`Delivery fee: ₹${order.deliveryFee}`]
+      : []),
     `Total: ₹${order.total}`,
     `Payment mode: ${paymentMode}`,
   ].join("\n");
