@@ -13,7 +13,20 @@ class OrderItem extends Model
         'quantity',
         'price',
         'total',
+        'gst_applicable',
+        'gst_rate',
+        'customizations',
+        'special_instructions',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'gst_applicable' => 'boolean',
+            'gst_rate' => 'decimal:2',
+            'customizations' => 'array',
+        ];
+    }
 
     public function menu(): BelongsTo
     {

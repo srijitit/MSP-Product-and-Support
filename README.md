@@ -117,3 +117,37 @@ Admin catalog endpoints require an authenticated admin session:
 
 The menu screen displays the global active-item counter and warns when the cap
 is reached or within ten slots.
+
+## QR code & sharing
+
+Set `CUSTOMER_APP_URL` in the backend `.env` to the canonical, public customer
+ordering page before creating printable QR assets. Do not use the admin URL or
+a localhost address on printed materials. The admin screen at
+`/admin/qr-codes` is protected by the existing admin session and can also
+override the URL for an individual asset.
+
+Apply the additive `qr_code_assets` migration with `php artisan migrate`.
+Saved assets can be loaded again, downloaded as high-error-correction H SVG,
+1500-pixel PNG with 300-DPI metadata, or a PDF containing a two-panel A4
+foldable tent card and an A5 poster. Source tags such as `counter`, `table1`,
+and `takeout`, plus optional UTM tags, are stored with each asset and appended
+to its customer URL.
+
+Run `npm run test:qr` to verify that a high-correction code remains scannable
+with the logo backing centered over the code.
+
+## Direct UPI payments
+
+In **Admin → Brand Settings → Direct UPI payments**, enter the merchant VPA
+and payee name shown on the merchant's payment QR, then enable UPI only after
+checking those details. UPI is disabled by default. The customer checkout
+offers it only while enabled; the backend prices catalog variants, add-ons,
+customizations, and the delivery fee, then returns an exact-amount UPI intent
+and QR for the created order. Each create-order attempt uses an idempotency key.
+
+The customer's **I Have Paid** action only submits a claim and optional 12-digit
+UTR; it does not mark the order paid. An administrator must match the amount and
+transaction in the merchant account and use **Verify & Confirm Payment**. That
+action records the administrator and timestamp in the payment audit log and
+then confirms the order. This flow uses direct UPI intents and manual
+verification; it does not rely on a payment gateway or payment callback.

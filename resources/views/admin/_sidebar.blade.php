@@ -149,6 +149,7 @@
         <a class="admin-sidebar-link" href="{{ route('admin.orders') }}">Orders</a>
         <a class="admin-sidebar-link" href="{{ route('admin.categories') }}">Categories</a>
         <a class="admin-sidebar-link" href="{{ route('admin.menu') }}">Menu</a>
+        <a class="admin-sidebar-link" href="{{ route('admin.qr-codes') }}">QR Code &amp; Sharing</a>
         <a class="admin-sidebar-link" href="{{ route('admin.settings') }}">Brand Settings</a>
     </nav>
 

@@ -113,3 +113,86 @@ test('admin can update an order through delivery statuses', function () {
     $response->assertRedirect('/admin/orders');
     expect($order->fresh()->status)->toBe('out_for_delivery');
 });
+
+test('admin cannot advance an unverified UPI order through the ordinary status form', function () {
+    $admin = Admin::create([
+        'name' => 'UPI Status Admin',
+        'email' => 'upi-status-admin@example.com',
+        'password' => bcrypt('admin123'),
+    ]);
+    session(['admin_id' => $admin->id]);
+
+    $order = Order::create([
+        'customer_name' => 'UPI Pending Customer',
+        'delivery_address' => 'No 6, Main Road',
+        'status' => 'pending_payment_verification',
+        'payment_mode' => 'upi',
+        'payment_status' => 'awaiting_verification',
+        'total' => 100,
+    ]);
+
+    $this->from('/admin/orders')
+        ->post('/admin/orders/'.$order->id.'/status', ['status' => 'preparing'])
+        ->assertRedirect('/admin/orders')
+        ->assertSessionHasErrors('status');
+
+    expect($order->fresh()->status)->toBe('pending_payment_verification');
+});
+
+test('admin order card shows the pending UPI reference and one-click verification action', function () {
+    $admin = Admin::create([
+        'name' => 'UPI Review Admin',
+        'email' => 'upi-review-admin@example.com',
+        'password' => bcrypt('admin123'),
+    ]);
+    session(['admin_id' => $admin->id]);
+
+    $order = Order::create([
+        'customer_name' => 'UPI Review Customer',
+        'delivery_address' => 'No 7, Main Road',
+        'status' => 'pending_payment_verification',
+        'payment_mode' => 'upi',
+        'payment_status' => 'awaiting_verification',
+        'utr' => '123456789012',
+        'total' => 140,
+    ]);
+
+    $this->get('/admin/orders')
+        ->assertOk()
+        ->assertSee('UPI - Awaiting Verification')
+        ->assertSee('123456789012')
+        ->assertSee('Verify & Confirm Payment')
+        ->assertSee(route('admin.orders.upi.verify', $order));
+});
+
+test('admin order page renders verified UPI payment timestamps', function () {
+    $admin = Admin::create([
+        'name' => 'UPI Verified Admin',
+        'email' => 'upi-verified-admin@example.com',
+        'password' => bcrypt('admin123'),
+    ]);
+    session(['admin_id' => $admin->id]);
+
+    $paymentClaimedAt = now()->subMinutes(10);
+    $paymentVerifiedAt = now()->subMinutes(5);
+
+    Order::create([
+        'customer_name' => 'UPI Verified Customer',
+        'delivery_address' => 'No 8, Main Road',
+        'status' => 'confirmed',
+        'payment_mode' => 'upi',
+        'payment_status' => 'verified',
+        'payment_claimed_at' => $paymentClaimedAt,
+        'payment_verified_at' => $paymentVerifiedAt,
+        'payment_verified_by_admin_id' => $admin->id,
+        'total' => 140,
+    ]);
+
+    $this->get('/admin/orders')
+        ->assertOk()
+        ->assertSee('UPI - Verified')
+        ->assertSee('Customer marked paid:')
+        ->assertSee($paymentClaimedAt->format('d M Y, h:i A'))
+        ->assertSee('Verified:')
+        ->assertSee($paymentVerifiedAt->format('d M Y, h:i A'));
+});

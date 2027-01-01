@@ -167,6 +167,11 @@
             color: #c2410c;
         }
 
+        .status-pending_payment_verification {
+            background: #fff7ed;
+            color: #9a3412;
+        }
+
         .status-confirmed {
             background: #eff6ff;
             color: #1d4ed8;
@@ -267,17 +272,63 @@
             color: white;
         }
 
+        .print-size-select {
+            min-height: 40px;
+            padding: 7px 10px;
+            border: 1px solid var(--line);
+            border-radius: 9px;
+            background: white;
+            color: var(--ink);
+        }
+
+        .invoice-gst {
+            width: min(100%, 420px);
+            margin: 14px 0 0 auto;
+            border-collapse: collapse;
+        }
+
+        .invoice-gst th,
+        .invoice-gst td {
+            padding: 6px 8px;
+            border-bottom: 1px solid var(--line);
+            text-align: right;
+        }
+
+        .invoice-gst th:first-child,
+        .invoice-gst td:first-child {
+            text-align: left;
+        }
+
         @media print {
             .admin-navbar,
             .page-heading,
             .filter-card,
             .order-status-form,
-            .print-button {
+            .print-button,
+            .print-size-select,
+            .back-btn {
                 display: none !important;
             }
 
             body {
                 background: white;
+            }
+
+            body[data-print-size="thermal"] {
+                page: thermal;
+                width: 74mm;
+                margin: 0 auto;
+                font-size: 10px;
+            }
+
+            @page {
+                size: A4;
+                margin: 12mm;
+            }
+
+            @page thermal {
+                size: 80mm auto;
+                margin: 3mm;
             }
 
             .page-container {
@@ -289,8 +340,8 @@
                 display: flex;
                 align-items: center;
                 gap: 16px;
-                margin-bottom: 24px;
-                padding-bottom: 16px;
+                margin-bottom: 18px;
+                padding-bottom: 12px;
                 border-bottom: 2px solid {{ config('brand.colors.primary') }};
             }
 
@@ -307,13 +358,74 @@
             }
 
             .print-header p {
-                margin: 4px 0 0;
+                margin: 3px 0 0;
                 color: #333;
             }
 
             .order-card {
-                break-inside: avoid;
+                break-inside: auto;
                 box-shadow: none;
+                page-break-inside: auto;
+                padding: 14px 0;
+            }
+
+            .order-card.filter-card {
+                display: none !important;
+            }
+
+            .order-heading,
+            .order-details,
+            .order-delivery,
+            .order-items-table {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+
+            body[data-print-size="thermal"] .print-header {
+                display: block;
+                margin-bottom: 12px;
+                text-align: center;
+            }
+
+            body[data-print-size="thermal"] .print-header img {
+                display: none;
+            }
+
+            body[data-print-size="thermal"] .print-header h1 {
+                font-size: 16px;
+            }
+
+            body[data-print-size="thermal"] .order-card {
+                border: 0;
+                border-bottom: 1px dashed #777;
+                border-radius: 0;
+                margin: 0;
+            }
+
+            body[data-print-size="thermal"] .order-details > div {
+                padding: 4px;
+                background: white;
+            }
+
+            body[data-print-size="thermal"] .table-responsive {
+                overflow: visible;
+            }
+
+            body[data-print-size="thermal"] .order-items-table th,
+            body[data-print-size="thermal"] .order-items-table td {
+                padding: 5px 3px;
+                font-size: 9px;
+                white-space: normal;
+            }
+
+            body[data-print-size="thermal"] .invoice-gst {
+                width: 100%;
+            }
+
+            body[data-print-size="thermal"] .status-badge {
+                border: 1px solid #777;
+                background: white;
+                color: #111;
             }
         }
 
@@ -345,9 +457,14 @@
         >
         <div>
             <h1>{{ config('brand.name') }}</h1>
-            <p>{{ $brandSettings->tagline ?: config('brand.tagline') }}</p>
-            @if($brandSettings->active_announcement_text)
-                <p>{{ $brandSettings->active_announcement_text }}</p>
+            @if($brandSettings->display_phone)
+                <p>Phone: {{ $brandSettings->display_phone }}</p>
+            @endif
+            @if($brandSettings->support_email)
+                <p>Email: {{ $brandSettings->support_email }}</p>
+            @endif
+            @if($brandSettings->business_gstin)
+                <p>GSTIN: {{ $brandSettings->business_gstin }}</p>
             @endif
         </div>
     </header>
@@ -371,7 +488,11 @@
                 <p class="text-muted mb-0">Manage incoming customer orders.</p>
             </div>
             <div class="d-flex gap-2">
-                <button type="button" class="print-button" onclick="window.print()">Print / Invoice</button>
+                <select id="print-size" class="print-size-select" aria-label="Invoice paper size">
+                    <option value="a4">A4 invoice</option>
+                    <option value="thermal">80 mm thermal</option>
+                </select>
+                <button type="button" class="print-button" onclick="printOrders()">Print / Invoice</button>
                 <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-dark back-btn">Back to Dashboard</a>
             </div>
         </div>
@@ -446,6 +567,37 @@
                         </div>
                     </div>
 
+                    @if($order->payment_mode === 'upi')
+                        <div class="order-delivery mb-3">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <strong>UPI - {{ $order->payment_status === 'verified' ? 'Verified' : 'Awaiting Verification' }}</strong>
+                                <span>Delivery fee: Rs. {{ number_format($order->delivery_fee, 2) }}</span>
+                            </div>
+                            <div class="mt-2">
+                                <strong>Customer UTR:</strong> {{ $order->utr ?: 'Not submitted' }}
+                            </div>
+                            @if($order->payment_claimed_at)
+                                <div><strong>Customer marked paid:</strong> {{ $order->payment_claimed_at->format('d M Y, h:i A') }}</div>
+                            @endif
+                            @if($order->payment_verified_at)
+                                <div><strong>Verified:</strong> {{ $order->payment_verified_at->format('d M Y, h:i A') }}
+                                    @if($order->paymentVerifiedBy)
+                                        by {{ $order->paymentVerifiedBy->name }} (admin #{{ $order->payment_verified_by_admin_id }})
+                                    @endif
+                                </div>
+                            @endif
+                            @if($order->payment_status !== 'verified' && $order->status !== 'cancelled')
+                                <div class="alert alert-warning mt-3 mb-2">
+                                    Check the merchant's bank or UPI transaction records and match the exact amount before confirming. A customer-submitted UTR alone is not proof of payment.
+                                </div>
+                                <form method="POST" action="{{ route('admin.orders.upi.verify', $order) }}" class="mt-2">
+                                    @csrf
+                                    <button type="submit" class="btn update-status-btn">Verify &amp; Confirm Payment</button>
+                                </form>
+                            @endif
+                        </div>
+                    @endif
+
                     <div class="order-delivery mb-3">
                         <strong>Delivery Address:</strong><br>
                         {{ $order->delivery_address }}
@@ -457,6 +609,7 @@
                         </div>
                     @endif
 
+                    @if($order->payment_mode !== 'upi' || $order->payment_status === 'verified')
                     <div class="mb-3">
                         <form method="POST" action="{{ route('admin.orders.status', $order) }}" class="row g-2 align-items-end order-status-form">
                             @csrf
@@ -481,6 +634,7 @@
                             </div>
                         </form>
                     </div>
+                    @endif
 
                     <div class="table-responsive">
                     <table class="table order-items-table">
@@ -489,26 +643,85 @@
                                 <th>Item</th>
                                 <th>Qty</th>
                                 <th>Unit Price</th>
+                                <th>GST</th>
                                 <th>Total</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach($order->items as $item)
                                 <tr>
-                                    <td>{{ $item->menu->name ?? 'Deleted item' }}</td>
+                                    <td>
+                                        {{ $item->menu->name ?? 'Deleted item' }}
+                                        @if($item->customizations)
+                                            <small class="d-block text-muted">
+                                                @if(!empty($item->customizations['variant']['name']))
+                                                    {{ $item->customizations['variant']['name'] }}
+                                                @endif
+                                                @foreach($item->customizations['add_ons'] ?? [] as $addon)
+                                                    {{ $addon['name'] }}@if(!$loop->last), @endif
+                                                @endforeach
+                                                @foreach($item->customizations['customizations'] ?? [] as $choice)
+                                                    {{ $choice['name'] }}: {{ $choice['option']['name'] }}
+                                                @endforeach
+                                            </small>
+                                        @endif
+                                        @if($item->special_instructions)
+                                            <small class="d-block text-muted">Note: {{ $item->special_instructions }}</small>
+                                        @endif
+                                    </td>
                                     <td>{{ $item->quantity }}</td>
                                     <td>Rs. {{ number_format($item->price, 2) }}</td>
+                                    <td>
+                                        @if($item->gst_applicable ?? $item->menu?->gst_applicable)
+                                            {{ number_format((float) ($item->gst_rate ?? $item->menu?->gst_rate ?? 0), 2) }}%
+                                        @else
+                                            —
+                                        @endif
+                                    </td>
                                     <td>Rs. {{ number_format($item->total, 2) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
                     </table>
                     </div>
+
+                    @if(!empty($gstBreakdowns[$order->id]))
+                        <table class="invoice-gst">
+                            <thead>
+                                <tr>
+                                    <th>GST included</th>
+                                    <th>Taxable value</th>
+                                    <th>Tax amount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($gstBreakdowns[$order->id] as $tax)
+                                    <tr>
+                                        <td>{{ number_format($tax['rate'], 2) }}%</td>
+                                        <td>Rs. {{ number_format($tax['taxable_amount'], 2) }}</td>
+                                        <td>Rs. {{ number_format($tax['tax_amount'], 2) }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    @endif
+                    @if($brandSettings->invoice_footer_note)
+                        <p class="invoice-footer-note mt-3">{{ $brandSettings->invoice_footer_note }}</p>
+                    @endif
                 </div>
             @endforeach
         @endif
     </div>
 
+    <script>
+        function printOrders() {
+            document.body.dataset.printSize = document.getElementById('print-size').value;
+            window.print();
+            window.setTimeout(() => {
+                delete document.body.dataset.printSize;
+            }, 1000);
+        }
+    </script>
 </body>
 
 </html>

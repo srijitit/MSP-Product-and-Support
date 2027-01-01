@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Order extends Model
 {
@@ -25,10 +26,12 @@ class Order extends Model
         'cancelled' => 'Cancelled',
         'confirmed' => 'Confirmed',
         'completed' => 'Completed',
+        'pending_payment_verification' => 'Pending payment verification',
     ];
 
     protected $fillable = [
         'customer_name',
+        'customer_email',
         'phone',
         'delivery_address',
         'notes',
@@ -36,11 +39,39 @@ class Order extends Model
         'status',
         'preparation_time',
         'payment_mode',
+        'payment_status',
+        'idempotency_key',
+        'request_fingerprint',
+        'payment_confirmation_token_hash',
+        'utr',
+        'payment_claimed_at',
+        'payment_verified_at',
+        'payment_verified_by_admin_id',
+        'delivery_fee',
+        'upi_payment_uri',
     ];
 
     protected $appends = [
         'status_label',
     ];
+
+    protected $hidden = [
+        'customer_email',
+        'idempotency_key',
+        'request_fingerprint',
+        'payment_confirmation_token_hash',
+        'upi_payment_uri',
+        'utr',
+        'payment_verified_by_admin_id',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'payment_claimed_at' => 'immutable_datetime',
+            'payment_verified_at' => 'immutable_datetime',
+        ];
+    }
 
     public function getStatusLabelAttribute(): string
     {
@@ -50,5 +81,15 @@ class Order extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    public function paymentAudits(): HasMany
+    {
+        return $this->hasMany(OrderPaymentAudit::class)->orderBy('occurred_at');
+    }
+
+    public function paymentVerifiedBy(): BelongsTo
+    {
+        return $this->belongsTo(Admin::class, 'payment_verified_by_admin_id');
     }
 }

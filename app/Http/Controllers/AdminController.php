@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Admin;
 use App\Models\Order;
 use App\Models\StoreSetting;
+use App\Services\InvoiceTaxCalculator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
@@ -54,7 +55,7 @@ class AdminController extends Controller
     {
         $sort = $request->input('sort', 'newest');
 
-        $query = Order::with('items.menu');
+        $query = Order::with(['items.menu', 'paymentVerifiedBy']);
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
@@ -70,6 +71,11 @@ class AdminController extends Controller
 
         return view('admin.orders', [
             'orders' => $orders,
+            'gstBreakdowns' => $orders->mapWithKeys(
+                fn (Order $order): array => [
+                    $order->id => app(InvoiceTaxCalculator::class)->forOrder($order),
+                ]
+            ),
             'sort' => $sort,
             'brandSettings' => StoreSetting::current(),
         ]);
@@ -81,6 +87,16 @@ class AdminController extends Controller
             'status' => ['required', 'in:'.implode(',', Order::STATUSES)],
             'preparation_time' => 'nullable|integer|min:1|max:180',
         ]);
+
+        if (
+            $order->payment_mode === 'upi'
+            && $order->payment_status !== 'verified'
+            && ! in_array($request->status, ['cancelled'], true)
+        ) {
+            return back()->withErrors([
+                'status' => 'Verify the UPI payment before moving this order into preparation or delivery.',
+            ]);
+        }
 
         $data = [
             'status' => $request->status,
@@ -122,9 +138,20 @@ class AdminController extends Controller
             'active_announcement_text' => ['nullable', 'string', 'max:500'],
             'support_phone' => ['nullable', 'string', 'regex:/^\+91[6-9]\d{9}$/'],
             'display_phone' => ['nullable', 'string', 'max:24', 'regex:/^\+91(?:[ -]?[6-9])(?:[ -]?\d){9}$/'],
+            'support_email' => ['nullable', 'string', 'email:rfc,filter', 'max:254'],
+            'invoice_footer_note' => ['nullable', 'string', 'max:500'],
+            'business_gstin' => ['nullable', 'string', 'regex:/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/i'],
             'whatsapp_number' => ['nullable', 'string', 'regex:/^\+[1-9]\d{7,14}$/'],
             'whatsapp_support_greeting' => ['nullable', 'string', 'max:500'],
             'whatsapp_order_greeting' => ['nullable', 'string', 'max:500'],
+            'merchant_upi_id' => [
+                'nullable',
+                'string',
+                'max:100',
+                'regex:/^[A-Za-z0-9][A-Za-z0-9._-]{1,63}@[A-Za-z][A-Za-z0-9.-]{1,63}$/',
+            ],
+            'merchant_payee_name' => ['nullable', 'string', 'max:100'],
+            'upi_enabled' => ['nullable', 'boolean'],
             'banner_image' => [
                 'nullable',
                 'file',
@@ -132,6 +159,19 @@ class AdminController extends Controller
                 'max:2048',
             ],
         ]);
+        $validator->after(function ($validator) use ($request): void {
+            if (
+                $request->boolean('upi_enabled')
+            ) {
+                if (! filled($request->input('merchant_upi_id'))) {
+                    $validator->errors()->add('merchant_upi_id', 'Enter the merchant UPI ID before enabling UPI payments.');
+                }
+
+                if (! filled($request->input('merchant_payee_name'))) {
+                    $validator->errors()->add('merchant_payee_name', 'Enter the payee name before enabling UPI payments.');
+                }
+            }
+        });
         $validator->after(function ($validator) use ($request): void {
             $supportPhone = $request->input('support_phone');
             $displayPhone = $request->input('display_phone');
@@ -183,11 +223,19 @@ class AdminController extends Controller
             'active_announcement_text' => ($validated['active_announcement_text'] ?? null) ?: '',
             'support_phone' => $validated['support_phone'] ?? null,
             'display_phone' => $validated['display_phone'] ?? null,
+            'support_email' => ($validated['support_email'] ?? null) ?: null,
+            'invoice_footer_note' => ($validated['invoice_footer_note'] ?? null) ?: null,
+            'business_gstin' => isset($validated['business_gstin'])
+                ? strtoupper($validated['business_gstin'])
+                : null,
             'whatsapp_number' => $validated['whatsapp_number'] ?? null,
             'whatsapp_support_greeting' => ($validated['whatsapp_support_greeting'] ?? null)
                 ?: StoreSetting::WHATSAPP_SUPPORT_GREETING_DEFAULT,
             'whatsapp_order_greeting' => ($validated['whatsapp_order_greeting'] ?? null)
                 ?: StoreSetting::WHATSAPP_ORDER_GREETING_DEFAULT,
+            'merchant_upi_id' => ($validated['merchant_upi_id'] ?? null) ?: null,
+            'merchant_payee_name' => ($validated['merchant_payee_name'] ?? null) ?: null,
+            'upi_enabled' => (bool) ($validated['upi_enabled'] ?? false),
         ]);
         $setting->save();
 

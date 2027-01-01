@@ -15,6 +15,7 @@ return [
     */
 
     'default' => env('MAIL_MAILER', 'log'),
+    'order_receipts_enabled' => (bool) env('ORDER_RECEIPTS_ENABLED', false),
 
     /*
     |--------------------------------------------------------------------------

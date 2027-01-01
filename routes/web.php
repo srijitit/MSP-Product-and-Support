@@ -3,6 +3,8 @@
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\MenuController;
+use App\Http\Controllers\QrCodeController;
+use App\Http\Controllers\UpiPaymentVerificationController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -28,11 +30,23 @@ Route::middleware('admin.session')->group(function () {
     Route::post('/admin/settings', [AdminController::class, 'updateSettings'])
         ->name('admin.settings.update');
 
+    Route::get('/admin/qr-codes', [QrCodeController::class, 'index'])
+        ->name('admin.qr-codes');
+
+    Route::post('/admin/qr-codes', [QrCodeController::class, 'store'])
+        ->name('admin.qr-codes.store');
+
+    Route::delete('/admin/qr-codes/{qrCodeAsset}', [QrCodeController::class, 'destroy'])
+        ->name('admin.qr-codes.destroy');
+
     Route::get('/admin/orders', [AdminController::class, 'orders'])
         ->name('admin.orders');
 
     Route::post('/admin/orders/{order}/status', [AdminController::class, 'updateOrderStatus'])
         ->name('admin.orders.status');
+
+    Route::post('/admin/orders/{order}/upi/verify', [UpiPaymentVerificationController::class, 'verify'])
+        ->name('admin.orders.upi.verify');
 
     Route::get('/admin/categories', [CategoryController::class, 'index'])
         ->name('admin.categories');

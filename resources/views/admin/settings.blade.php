@@ -111,7 +111,7 @@
         <div class="settings-shell">
             <section class="settings-card">
                 <h1>Brand Settings</h1>
-                <p>Update the MSP tagline, banner, and active announcement shown across the customer and admin experiences.</p>
+                <p>Manage customer contact details, invoice information, and the MSP branding shown across the customer and admin experiences.</p>
 
                 @if(session('success'))
                     <div class="alert alert-success" role="status">{{ session('success') }}</div>
@@ -186,6 +186,46 @@
                         <small class="text-muted" id="display-phone-help">Shown to customers; must represent the same number as the support phone.</small>
                     </div>
 
+                    <div class="mb-4">
+                        <label class="form-label" for="support_email">Official support email</label>
+                        <input
+                            id="support_email"
+                            name="support_email"
+                            type="email"
+                            inputmode="email"
+                            maxlength="254"
+                            value="{{ old('support_email', $brandSettings->support_email) }}"
+                            class="form-control"
+                            autocomplete="email"
+                            aria-describedby="support-email-help"
+                        >
+                        <small class="text-muted" id="support-email-help">Leave blank to hide the official email from customer contact links and invoices.</small>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label" for="business_gstin">Business GSTIN</label>
+                        <input
+                            id="business_gstin"
+                            name="business_gstin"
+                            type="text"
+                            maxlength="15"
+                            value="{{ old('business_gstin', $brandSettings->business_gstin) }}"
+                            class="form-control"
+                            autocomplete="off"
+                        >
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label" for="invoice_footer_note">Invoice footer note</label>
+                        <textarea
+                            id="invoice_footer_note"
+                            name="invoice_footer_note"
+                            rows="3"
+                            maxlength="500"
+                            class="form-control"
+                        >{{ old('invoice_footer_note', $brandSettings->invoice_footer_note) }}</textarea>
+                    </div>
+
                     <h2 class="h5 mt-5 mb-3">WhatsApp ordering and support</h2>
                     <div class="mb-4">
                         <label class="form-label" for="whatsapp_number">WhatsApp number (E.164)</label>
@@ -228,6 +268,52 @@
                             placeholder="{{ \App\Models\StoreSetting::WHATSAPP_ORDER_GREETING_DEFAULT }}"
                         >{{ old('whatsapp_order_greeting', $brandSettings->whatsapp_order_greeting) }}</textarea>
                         <small class="text-muted">Supports {brand} and {order_id}; order ID, items, total, and payment mode are appended automatically.</small>
+                    </div>
+
+                    <h2 class="h5 mt-5 mb-3">Direct UPI payments</h2>
+                    <p class="text-muted">Enter the merchant VPA printed on the payment QR. UPI is off until enabled; orders remain pending until an administrator checks and verifies the received transaction.</p>
+                    <div class="mb-4">
+                        <label class="form-label" for="merchant_upi_id">Merchant UPI ID (VPA)</label>
+                        <input
+                            id="merchant_upi_id"
+                            name="merchant_upi_id"
+                            type="text"
+                            maxlength="100"
+                            value="{{ old('merchant_upi_id', $brandSettings->merchant_upi_id) }}"
+                            class="form-control"
+                            placeholder="merchant@bank"
+                            pattern="[A-Za-z0-9][A-Za-z0-9._-]{1,63}@[A-Za-z][A-Za-z0-9.-]{1,63}"
+                            autocomplete="off"
+                            aria-describedby="merchant-upi-help"
+                        >
+                        <small class="text-muted" id="merchant-upi-help">Use the merchant VPA that receives UPI funds. It is included in each order's payment URI.</small>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label" for="merchant_payee_name">UPI payee name</label>
+                        <input
+                            id="merchant_payee_name"
+                            name="merchant_payee_name"
+                            type="text"
+                            maxlength="100"
+                            value="{{ old('merchant_payee_name', $brandSettings->merchant_payee_name) }}"
+                            class="form-control"
+                            autocomplete="organization"
+                        >
+                    </div>
+
+                    <div class="form-check form-switch mb-4">
+                        <input type="hidden" name="upi_enabled" value="0">
+                        <input
+                            id="upi_enabled"
+                            name="upi_enabled"
+                            type="checkbox"
+                            value="1"
+                            class="form-check-input"
+                            role="switch"
+                            {{ old('upi_enabled', $brandSettings->upi_enabled) ? 'checked' : '' }}
+                        >
+                        <label class="form-check-label fw-bold" for="upi_enabled">Enable UPI at customer checkout</label>
                     </div>
 
                     <div class="mb-4">

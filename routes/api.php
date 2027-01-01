@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\CategoryApiController;
 use App\Http\Controllers\Api\CustomerAuthController;
 use App\Http\Controllers\Api\MenuApiController;
 use App\Http\Controllers\Api\OrderApiController;
+use App\Http\Controllers\Api\UpiPaymentClaimController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/customer/register', [CustomerAuthController::class, 'register']);
@@ -31,6 +32,7 @@ Route::post('/cart/clear', [CartApiController::class, 'clear']);
 Route::get('/orders', [OrderApiController::class, 'index']);
 Route::post('/orders', [OrderApiController::class, 'store']);
 Route::get('/orders/{order}', [OrderApiController::class, 'show']);
+Route::post('/orders/{order}/upi-claim', [UpiPaymentClaimController::class, 'store']);
 
 Route::prefix('admin')->middleware(['web', 'admin.api'])->group(function () {
     Route::get('/customers', [AdminCustomerApiController::class, 'index']);

@@ -24,11 +24,15 @@ class BrandSettingsController extends Controller
                 'banner_fallback_url' => config('brand.assets.banner'),
                 'support_phone' => $storeSetting->support_phone ?: '',
                 'display_phone' => $storeSetting->display_phone ?: '',
+                'support_email' => $storeSetting->support_email ?: '',
+                'invoice_footer_note' => $storeSetting->invoice_footer_note ?: '',
+                'business_gstin' => $storeSetting->business_gstin ?: '',
                 'whatsapp_number' => $storeSetting->whatsapp_number ?: '',
                 'whatsapp_support_greeting' => $storeSetting->whatsapp_support_greeting
                     ?: StoreSetting::WHATSAPP_SUPPORT_GREETING_DEFAULT,
                 'whatsapp_order_greeting' => $storeSetting->whatsapp_order_greeting
                     ?: StoreSetting::WHATSAPP_ORDER_GREETING_DEFAULT,
+                'upi_enabled' => (bool) $storeSetting->upi_enabled,
             ];
         });
 
