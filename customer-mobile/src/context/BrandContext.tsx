@@ -28,6 +28,8 @@ const fallbackBrand: BrandSettings = {
   whatsappSupportGreeting: "Hello! I need help with my order.",
   whatsappOrderGreeting: "Hello! Please find my order details below.",
   upiEnabled: false,
+  codEnabled: true,
+  codMaxOrderAmount: 1000,
 };
 
 const BrandContext = createContext<BrandContextValue | null>(null);

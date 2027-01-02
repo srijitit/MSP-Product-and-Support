@@ -190,6 +190,8 @@ export type BrandSettings = {
   whatsappSupportGreeting: string;
   whatsappOrderGreeting: string;
   upiEnabled: boolean;
+  codEnabled: boolean;
+  codMaxOrderAmount: number;
 };
 
 export const fetchBrandSettings = async (): Promise<BrandSettings> => {
@@ -247,6 +249,8 @@ export const fetchBrandSettings = async (): Promise<BrandSettings> => {
       DEFAULT_WHATSAPP_ORDER_GREETING
     ),
     upiEnabled: getBooleanValue(settings, ["upi_enabled"]),
+    codEnabled: getBooleanValue(settings, ["cod_enabled"], true),
+    codMaxOrderAmount: getNumberValue(settings, ["cod_max_order_amount"], 1000),
   };
 };
 

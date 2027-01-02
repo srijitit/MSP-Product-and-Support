@@ -14,6 +14,23 @@ three development servers below.
 | Expo | Customer app for web and mobile | `http://localhost:8081` |
 | Laravel queue (optional) | Sends customer order receipt emails | `emails` queue |
 
+## Kitchen & counter tablet
+
+After signing in, open `http://localhost:8000/admin/kitchen` for the
+tablet-optimized order dashboard. It streams order snapshots over an
+authenticated, same-origin SSE connection and reconnects every three seconds.
+The four status tabs show new, preparing, out-for-delivery, and completed or
+cancelled orders. Staff can advance eligible orders; UPI orders remain blocked
+until an owner verifies payment in the owner order screen.
+
+Admin sessions are regenerated at login, use Laravel's HTTP-only session
+cookie, and are protected by CSRF. Login attempts are rate limited. Admin
+records support the `owner` and `kitchen_staff` roles: existing records default
+to `owner`, while kitchen staff are limited to the kitchen dashboard and order
+status actions. The sound alert must be enabled once by a user gesture in the
+tablet browser; keep the device volume on for repeated alerts on unacknowledged
+new orders.
+
 Start PostgreSQL first. The backend `.env`
 (`C:\xampp\htdocs\RestaurantApp\backend\.env`) uses PostgreSQL, not the MySQL
 included with XAMPP. Ensure the configured database exists and the credentials

@@ -19,6 +19,7 @@ import { useBrand } from "../context/BrandContext";
 import type { FoodItem } from "../context/CartContext";
 import {
   checkoutSchema,
+  getCashOnDeliveryEligibility,
   type CheckoutDetails,
   type CheckoutFormValues,
 } from "../services/checkout";
@@ -76,6 +77,24 @@ export default function CheckoutModal({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const idempotencyKeyRef = useRef<string | null>(null);
+  const codEligibility = getCashOnDeliveryEligibility(
+    brand.codEnabled,
+    brand.codMaxOrderAmount,
+    total
+  );
+  const effectivePaymentMode: PaymentMode =
+    !codEligibility.eligible && brand.upiEnabled
+      ? "upi"
+      : !brand.upiEnabled && codEligibility.eligible
+        ? "cash_on_delivery"
+        : paymentMode;
+  const canSubmit = effectivePaymentMode === "upi"
+    ? brand.upiEnabled
+    : codEligibility.eligible;
+  const codMaximumLabel = `₹${brand.codMaxOrderAmount.toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 
   const updateField = (field: CheckoutField, value: string) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -111,7 +130,7 @@ export default function CheckoutModal({
   };
 
   const handleConfirm = async () => {
-    if (!details || submitting) return;
+    if (!details || submitting || !canSubmit) return;
 
     setSubmitting(true);
     setSubmitError(null);
@@ -120,7 +139,7 @@ export default function CheckoutModal({
       const idempotencyKey =
         idempotencyKeyRef.current ?? Crypto.randomUUID();
       idempotencyKeyRef.current = idempotencyKey;
-      await onConfirm(details, paymentMode, idempotencyKey);
+      await onConfirm(details, effectivePaymentMode, idempotencyKey);
       idempotencyKeyRef.current = null;
       onClose();
     } catch (error) {
@@ -338,10 +357,16 @@ export default function CheckoutModal({
                     <TouchableOpacity
                       accessibilityRole="radio"
                       accessibilityState={{
-                        checked: paymentMode === "cash_on_delivery",
+                        checked: effectivePaymentMode === "cash_on_delivery",
+                        disabled: !codEligibility.eligible,
                       }}
-                      style={styles.paymentOption}
+                      disabled={!codEligibility.eligible}
+                      style={[
+                        styles.paymentOption,
+                        !codEligibility.eligible && styles.paymentOptionDisabled,
+                      ]}
                       onPress={() => {
+                        if (!codEligibility.eligible) return;
                         idempotencyKeyRef.current = null;
                         setPaymentMode("cash_on_delivery");
                       }}
@@ -353,13 +378,26 @@ export default function CheckoutModal({
                       />
                       <View style={styles.paymentOptionText}>
                         <Text style={styles.paymentOptionTitle}>Cash on delivery</Text>
-                        <Text style={styles.paymentOptionHint}>Pay when your order arrives</Text>
+                        <Text style={styles.paymentOptionHint}>
+                          {codEligibility.eligible
+                            ? "Pay when your order arrives"
+                            : "Unavailable for this order"}
+                        </Text>
                       </View>
                     </TouchableOpacity>
+                    {!codEligibility.eligible ? (
+                      <Text style={styles.paymentWarning} accessibilityRole="alert">
+                        {codEligibility.reason === "exceeds_limit"
+                          ? `Cash on Delivery is unavailable above ${codMaximumLabel}. Please choose Direct UPI payment. | ${codMaximumLabel} ছাড়ালে ক্যাশ অন ডেলিভারি হবে না। সরাসরি UPI পেমেন্ট বেছে নিন।`
+                          : codEligibility.reason === "disabled"
+                            ? "Cash on Delivery is currently unavailable. Please choose Direct UPI payment if available. | ক্যাশ অন ডেলিভারি এখন উপলভ্য নয়। উপলভ্য থাকলে সরাসরি UPI পেমেন্ট বেছে নিন।"
+                            : "Your order total must be greater than ₹0.00. | অর্ডারের মোট মূল্য অবশ্যই ₹০.০০-এর বেশি হতে হবে।"}
+                      </Text>
+                    ) : null}
                     {brand.upiEnabled ? (
                       <TouchableOpacity
                         accessibilityRole="radio"
-                        accessibilityState={{ checked: paymentMode === "upi" }}
+                        accessibilityState={{ checked: effectivePaymentMode === "upi" }}
                         style={styles.paymentOption}
                         onPress={() => {
                           idempotencyKeyRef.current = null;
@@ -419,14 +457,15 @@ export default function CheckoutModal({
                     styles.primaryButton,
                     styles.confirmButton,
                     submitting && styles.buttonDisabled,
+                    !canSubmit && styles.buttonDisabled,
                   ]}
                   onPress={() => void handleConfirm()}
-                  disabled={submitting}
+                  disabled={submitting || !canSubmit}
                 >
                   <Text style={styles.primaryButtonText}>
                     {submitting
                       ? "Placing order..."
-                      : paymentMode === "upi"
+                      : effectivePaymentMode === "upi"
                         ? "Create order & pay via UPI"
                         : "Confirm & place order"}
                   </Text>
@@ -613,6 +652,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 10,
     paddingVertical: 8,
+  },
+  paymentOptionDisabled: {
+    opacity: 0.62,
+  },
+  paymentWarning: {
+    marginTop: 2,
+    marginBottom: 8,
+    padding: 10,
+    borderRadius: Radius.sm,
+    backgroundColor: ThemeTokens.primarySoft,
+    color: ThemeTokens.text,
+    fontSize: 12,
+    lineHeight: 18,
   },
   paymentOptionText: {
     flex: 1,

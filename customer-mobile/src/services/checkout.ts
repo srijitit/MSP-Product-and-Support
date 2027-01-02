@@ -43,3 +43,29 @@ export type CheckoutFormValues = {
   address: string;
   landmark: string;
 };
+
+export type CashOnDeliveryEligibility = {
+  eligible: boolean;
+  reason: "available" | "disabled" | "exceeds_limit" | "invalid_total";
+};
+
+export function getCashOnDeliveryEligibility(
+  enabled: boolean,
+  maximumAmount: number,
+  grandTotal: number
+): CashOnDeliveryEligibility {
+  if (!Number.isFinite(grandTotal) || grandTotal <= 0) {
+    return { eligible: false, reason: "invalid_total" };
+  }
+  if (!enabled) {
+    return { eligible: false, reason: "disabled" };
+  }
+  if (
+    !Number.isFinite(maximumAmount) ||
+    Math.round(grandTotal * 100) > Math.round(maximumAmount * 100)
+  ) {
+    return { eligible: false, reason: "exceeds_limit" };
+  }
+
+  return { eligible: true, reason: "available" };
+}

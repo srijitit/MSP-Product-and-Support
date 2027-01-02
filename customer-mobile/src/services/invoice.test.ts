@@ -18,6 +18,8 @@ const brand: BrandSettings = {
   whatsappSupportGreeting: "",
   whatsappOrderGreeting: "",
   upiEnabled: false,
+  codEnabled: true,
+  codMaxOrderAmount: 1000,
 };
 
 const order: CreatedOrder = {
