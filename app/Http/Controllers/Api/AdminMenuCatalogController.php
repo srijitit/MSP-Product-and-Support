@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Menu;
+use App\Services\CsvSpreadsheetSanitizer;
 use App\Services\MenuCatalogImportService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,7 +30,7 @@ class AdminMenuCatalogController extends Controller
         );
     }
 
-    public function export(Request $request): Response
+    public function export(Request $request, CsvSpreadsheetSanitizer $sanitizer): Response
     {
         $format = $request->validate([
             'format' => ['nullable', 'in:csv,xlsx'],
@@ -54,7 +55,7 @@ class AdminMenuCatalogController extends Controller
 
             fwrite($stream, "\xEF\xBB\xBF");
             foreach ($rows as $row) {
-                fputcsv($stream, $this->escapeSpreadsheetFormulaCells($row), ',', '"', '');
+                fputcsv($stream, $sanitizer->sanitizeRow($row), ',', '"', '');
             }
 
             fclose($stream);
@@ -146,14 +147,4 @@ class AdminMenuCatalogController extends Controller
      * @param  array<int, mixed>  $row
      * @return array<int, mixed>
      */
-    private function escapeSpreadsheetFormulaCells(array $row): array
-    {
-        return array_map(static function (mixed $value): mixed {
-            if (is_string($value) && preg_match('/^\s*[=+\-@]/u', $value) === 1) {
-                return "'".$value;
-            }
-
-            return $value;
-        }, $row);
-    }
 }

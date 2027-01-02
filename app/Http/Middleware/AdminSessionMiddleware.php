@@ -13,11 +13,19 @@ class AdminSessionMiddleware
     {
         $adminId = $request->session()->get('admin_id');
 
-        if (! $adminId || ! Admin::query()->whereKey($adminId)->exists()) {
+        $admin = $adminId ? Admin::query()->find($adminId) : null;
+
+        if (! $admin || ! in_array($admin->role, Admin::ROLES, true)) {
             $request->session()->forget('admin_id');
+            $request->session()->forget(['admin_role', 'admin_name']);
 
             return redirect()->route('admin.login');
         }
+
+        $request->session()->put([
+            'admin_role' => $admin->role,
+            'admin_name' => $admin->name,
+        ]);
 
         return $next($request);
     }

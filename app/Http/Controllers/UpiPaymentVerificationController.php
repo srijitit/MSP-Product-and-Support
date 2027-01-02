@@ -53,13 +53,29 @@ class UpiPaymentVerificationController
         });
 
         if ($result === 'already_verified') {
-            return redirect()->route('admin.orders')
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'status' => 'confirmed',
+                    'payment_status' => 'verified',
+                    'message' => 'This UPI payment was already verified.',
+                ]);
+            }
+
+            return redirect()->route('admin.kitchen')
                 ->with('success', 'This UPI payment was already verified.');
         }
 
         $emailDispatcher->dispatch($order->fresh(['items.menu']));
 
-        return redirect()->route('admin.orders')
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => 'confirmed',
+                'payment_status' => 'verified',
+                'message' => 'UPI payment verified and order confirmed.',
+            ]);
+        }
+
+        return redirect()->route('admin.kitchen')
             ->with('success', 'UPI payment verified and order confirmed.');
     }
 }

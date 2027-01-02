@@ -70,10 +70,12 @@ class OrderPricingService
                     'variant' => $variant ? [
                         'id' => $variant->code,
                         'name' => $variant->name_en,
+                        'name_bn' => $variant->name_bn,
                     ] : null,
                     'add_ons' => $selectedAddons->map(fn (ItemAddon $addon): array => [
                         'id' => $addon->code,
                         'name' => $addon->name_en,
+                        'name_bn' => $addon->name_bn,
                     ])->values()->all(),
                     'customizations' => array_map(
                         static fn (array $selected): array => [

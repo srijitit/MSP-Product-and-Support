@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Admin;
 use App\Models\Order;
 use App\Models\StoreSetting;
-use App\Services\InvoiceTaxCalculator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
@@ -24,13 +23,27 @@ class AdminController extends Controller
 
     public function login(Request $request)
     {
-        $admin = Admin::where('email', $request->email)->first();
+        $credentials = $request->validate([
+            'email' => ['required', 'email:rfc', 'max:254'],
+            'password' => ['required', 'string', 'max:128'],
+        ]);
+        $admin = Admin::where('email', $credentials['email'])->first();
 
-        if ($admin && Hash::check($request->password, $admin->password)) {
+        if (
+            $admin
+            && in_array($admin->role, Admin::ROLES, true)
+            && Hash::check($credentials['password'], $admin->password)
+        ) {
             $request->session()->regenerate();
-            $request->session()->put('admin_id', $admin->id);
+            $request->session()->put([
+                'admin_id' => $admin->id,
+                'admin_role' => $admin->role,
+                'admin_name' => $admin->name,
+            ]);
 
-            return redirect('/admin/dashboard');
+            return $admin->role === Admin::ROLE_KITCHEN_STAFF
+                ? redirect()->route('admin.kitchen')
+                : redirect()->route('admin.dashboard');
         }
 
         return back()->with('error', 'Invalid email or password.');
@@ -38,7 +51,12 @@ class AdminController extends Controller
 
     public function dashboard()
     {
+        if (session('admin_role') === Admin::ROLE_KITCHEN_STAFF) {
+            return redirect()->route('admin.kitchen');
+        }
+
         return view('admin.dashboard', [
+            'adminName' => session('admin_name', 'Admin'),
             'brandSettings' => StoreSetting::current(),
         ]);
     }
@@ -49,36 +67,6 @@ class AdminController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('admin.login');
-    }
-
-    public function orders(Request $request)
-    {
-        $sort = $request->input('sort', 'newest');
-
-        $query = Order::with(['items.menu', 'paymentVerifiedBy']);
-
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
-
-        if ($sort === 'oldest') {
-            $query->oldest();
-        } else {
-            $query->latest();
-        }
-
-        $orders = $query->get();
-
-        return view('admin.orders', [
-            'orders' => $orders,
-            'gstBreakdowns' => $orders->mapWithKeys(
-                fn (Order $order): array => [
-                    $order->id => app(InvoiceTaxCalculator::class)->forOrder($order),
-                ]
-            ),
-            'sort' => $sort,
-            'brandSettings' => StoreSetting::current(),
-        ]);
     }
 
     public function updateOrderStatus(Request $request, Order $order)
@@ -93,6 +81,12 @@ class AdminController extends Controller
             && $order->payment_status !== 'verified'
             && ! in_array($request->status, ['cancelled'], true)
         ) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Verify the UPI payment before moving this order into preparation or delivery.',
+                ], 422);
+            }
+
             return back()->withErrors([
                 'status' => 'Verify the UPI payment before moving this order into preparation or delivery.',
             ]);
@@ -112,7 +106,15 @@ class AdminController extends Controller
 
         $order->update($data);
 
-        return redirect()->route('admin.orders')->with('success', 'Order status updated successfully.');
+        if ($request->expectsJson()) {
+            return response()->json([
+                'id' => $order->id,
+                'status' => $order->status,
+                'preparation_time' => $order->preparation_time,
+            ]);
+        }
+
+        return redirect()->route('admin.kitchen')->with('success', 'Order status updated successfully.');
     }
 
     public function settings()

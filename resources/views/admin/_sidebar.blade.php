@@ -145,12 +145,16 @@
     @endif
 
     <nav class="admin-sidebar-nav">
-        <a class="admin-sidebar-link" href="{{ route('admin.dashboard') }}">Dashboard</a>
-        <a class="admin-sidebar-link" href="{{ route('admin.orders') }}">Orders</a>
-        <a class="admin-sidebar-link" href="{{ route('admin.categories') }}">Categories</a>
-        <a class="admin-sidebar-link" href="{{ route('admin.menu') }}">Menu</a>
-        <a class="admin-sidebar-link" href="{{ route('admin.qr-codes') }}">QR Code &amp; Sharing</a>
-        <a class="admin-sidebar-link" href="{{ route('admin.settings') }}">Brand Settings</a>
+        @if(session('admin_role') === 'owner')
+            <a class="admin-sidebar-link" href="{{ route('admin.dashboard') }}">Dashboard</a>
+        @endif
+        <a class="admin-sidebar-link" href="{{ route('admin.kitchen') }}">Kitchen &amp; Counter</a>
+        @if(session('admin_role') === 'owner')
+            <a class="admin-sidebar-link" href="{{ route('admin.categories') }}">Categories</a>
+            <a class="admin-sidebar-link" href="{{ route('admin.menu') }}">Menu</a>
+            <a class="admin-sidebar-link" href="{{ route('admin.qr-codes') }}">QR Code &amp; Sharing</a>
+            <a class="admin-sidebar-link" href="{{ route('admin.settings') }}">Brand Settings</a>
+        @endif
     </nav>
 
     <form method="POST" action="{{ route('admin.logout') }}">

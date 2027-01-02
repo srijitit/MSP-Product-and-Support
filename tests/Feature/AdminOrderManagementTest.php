@@ -6,7 +6,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
 
-test('admin can filter orders by status', function () {
+test('legacy orders URL redirects to the all-orders kitchen view with its status filter', function () {
     $admin = Admin::create([
         'name' => 'Admin User',
         'email' => 'orderadmin@example.com',
@@ -15,27 +15,8 @@ test('admin can filter orders by status', function () {
 
     session(['admin_id' => $admin->id]);
 
-    Order::create([
-        'customer_name' => 'Pending Customer',
-        'delivery_address' => 'No 1, Main Road',
-        'phone' => '0771111111',
-        'status' => 'pending',
-        'total' => 150,
-    ]);
-
-    Order::create([
-        'customer_name' => 'Complete Customer',
-        'delivery_address' => 'No 2, Main Road',
-        'phone' => '0772222222',
-        'status' => 'completed',
-        'total' => 250,
-    ]);
-
-    $response = $this->get('/admin/orders?status=pending');
-
-    $response->assertOk()
-        ->assertSee('Pending Customer')
-        ->assertDontSee('Complete Customer');
+    $this->get('/admin/orders?status=pending')
+        ->assertRedirect(route('admin.kitchen', ['status' => 'pending', 'tab' => 'all']));
 });
 
 test('admin can update order status', function () {
@@ -55,11 +36,11 @@ test('admin can update order status', function () {
         'total' => 200,
     ]);
 
-    $response = $this->from('/admin/orders')->post('/admin/orders/'.$order->id.'/status', [
+    $response = $this->from('/admin/kitchen')->post('/admin/orders/'.$order->id.'/status', [
         'status' => 'completed',
     ]);
 
-    $response->assertRedirect('/admin/orders');
+    $response->assertRedirect('/admin/kitchen');
     expect($order->fresh()->status)->toBe('completed');
 });
 
@@ -80,12 +61,12 @@ test('admin can confirm an order with a preparation time', function () {
         'total' => 350,
     ]);
 
-    $response = $this->from('/admin/orders')->post('/admin/orders/'.$order->id.'/status', [
+    $response = $this->from('/admin/kitchen')->post('/admin/orders/'.$order->id.'/status', [
         'status' => 'confirmed',
         'preparation_time' => 25,
     ]);
 
-    $response->assertRedirect('/admin/orders');
+    $response->assertRedirect('/admin/kitchen');
     expect($order->fresh()->status)->toBe('confirmed');
     expect((int) $order->fresh()->preparation_time)->toBe(25);
 });
@@ -106,11 +87,11 @@ test('admin can update an order through delivery statuses', function () {
         'total' => 400,
     ]);
 
-    $response = $this->from('/admin/orders')->post('/admin/orders/'.$order->id.'/status', [
+    $response = $this->from('/admin/kitchen')->post('/admin/orders/'.$order->id.'/status', [
         'status' => 'out_for_delivery',
     ]);
 
-    $response->assertRedirect('/admin/orders');
+    $response->assertRedirect('/admin/kitchen');
     expect($order->fresh()->status)->toBe('out_for_delivery');
 });
 
@@ -131,15 +112,15 @@ test('admin cannot advance an unverified UPI order through the ordinary status f
         'total' => 100,
     ]);
 
-    $this->from('/admin/orders')
+    $this->from('/admin/kitchen')
         ->post('/admin/orders/'.$order->id.'/status', ['status' => 'preparing'])
-        ->assertRedirect('/admin/orders')
+        ->assertRedirect('/admin/kitchen')
         ->assertSessionHasErrors('status');
 
     expect($order->fresh()->status)->toBe('pending_payment_verification');
 });
 
-test('admin order card shows the pending UPI reference and one-click verification action', function () {
+test('kitchen stream includes pending UPI payment details for owners', function () {
     $admin = Admin::create([
         'name' => 'UPI Review Admin',
         'email' => 'upi-review-admin@example.com',
@@ -157,15 +138,13 @@ test('admin order card shows the pending UPI reference and one-click verificatio
         'total' => 140,
     ]);
 
-    $this->get('/admin/orders')
-        ->assertOk()
-        ->assertSee('UPI - Awaiting Verification')
-        ->assertSee('123456789012')
-        ->assertSee('Verify & Confirm Payment')
-        ->assertSee(route('admin.orders.upi.verify', $order));
+    $stream = $this->get('/admin/kitchen/orders/stream')->streamedContent();
+
+    expect($stream)->toContain('"payment_status":"awaiting_verification"')
+        ->and($stream)->toContain('"utr":"123456789012"');
 });
 
-test('admin order page renders verified UPI payment timestamps', function () {
+test('kitchen stream includes verified UPI payment timestamps', function () {
     $admin = Admin::create([
         'name' => 'UPI Verified Admin',
         'email' => 'upi-verified-admin@example.com',
@@ -188,11 +167,9 @@ test('admin order page renders verified UPI payment timestamps', function () {
         'total' => 140,
     ]);
 
-    $this->get('/admin/orders')
-        ->assertOk()
-        ->assertSee('UPI - Verified')
-        ->assertSee('Customer marked paid:')
-        ->assertSee($paymentClaimedAt->format('d M Y, h:i A'))
-        ->assertSee('Verified:')
-        ->assertSee($paymentVerifiedAt->format('d M Y, h:i A'));
+    $stream = $this->get('/admin/kitchen/orders/stream')->streamedContent();
+
+    expect($stream)->toContain('"payment_claimed_at":"'.$paymentClaimedAt->toIso8601String().'"')
+        ->and($stream)->toContain('"payment_verified_at":"'.$paymentVerifiedAt->toIso8601String().'"')
+        ->and($stream)->toContain('"payment_verified_by":"UPI Verified Admin"');
 });

@@ -1,10 +1,10 @@
 <?php
 
 use App\Jobs\SendOrderReceiptEmail;
+use App\Models\Admin;
 use App\Models\Category;
 use App\Models\Menu;
 use App\Models\Order;
-use App\Models\Admin;
 use App\Models\OrderPaymentAudit;
 use App\Models\StoreSetting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -211,8 +211,10 @@ test('a customer can claim a UPI payment and an admin verifies it with an audit 
         'password' => bcrypt('securepass'),
     ]);
     $this->withSession(['admin_id' => $admin->id])
-        ->post("/admin/orders/{$orderId}/upi/verify")
-        ->assertRedirect('/admin/orders');
+        ->postJson("/admin/orders/{$orderId}/upi/verify")
+        ->assertOk()
+        ->assertJsonPath('status', 'confirmed')
+        ->assertJsonPath('payment_status', 'verified');
     Queue::assertPushedOn('emails', SendOrderReceiptEmail::class);
 
     $order = Order::findOrFail($orderId);

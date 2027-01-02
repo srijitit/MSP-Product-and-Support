@@ -20,6 +20,7 @@ class AdminSeeder extends Seeder
         $admin->fill([
             'name' => 'Admin',
             'password' => Hash::make('Admin@12345'),
+            'role' => Admin::ROLE_OWNER,
         ]);
 
         $admin->save();

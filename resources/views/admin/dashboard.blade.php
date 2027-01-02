@@ -272,6 +272,10 @@
             height: 26px;
         }
 
+        .kitchen-feature-icon {
+            color: #9e1b22;
+        }
+
         .feature-label {
             padding: 6px 9px;
             border-radius: 999px;
@@ -280,6 +284,25 @@
             font-size: 0.67rem;
             font-weight: 800;
             letter-spacing: 0.08em;
+        }
+
+        .feature-badges {
+            display: grid;
+            justify-items: end;
+            gap: 7px;
+        }
+
+        .kitchen-order-count {
+            min-width: 62px;
+            padding: 6px 10px;
+            border: 1px solid #fed7aa;
+            border-radius: 999px;
+            background: #fff7ed;
+            color: #9e1b22;
+            font-size: 0.75rem;
+            font-weight: 850;
+            text-align: center;
+            white-space: nowrap;
         }
 
         .feature-card h3 {
@@ -318,6 +341,14 @@
             transform: translateY(-1px);
             background: var(--brand-orange-dark);
             color: white;
+        }
+
+        .kitchen-feature-action {
+            background: #a90c20;
+        }
+
+        .feature-action.kitchen-feature-action:hover {
+            background: #8b091a;
         }
 
         .feature-action svg {
@@ -416,16 +447,12 @@
                     <span class="eyebrow-mark" aria-hidden="true"></span>
                     RESTAURANT MANAGEMENT
                 </div>
-                <h1>Welcome back, Admin</h1>
-                <p>Manage your menu, categories, and customer orders from one place.</p>
+                <h1>Welcome back, {{ $adminName }}</h1>
+                <p>Manage your menu, categories, and kitchen operations from one place.</p>
             </div>
 
-            <a href="{{ route('admin.orders') }}" class="orders-shortcut">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M8 4h12v16H8z" />
-                    <path d="M4 8v12h12M11 8h6m-6 4h6m-6 4h4" />
-                </svg>
-                View customer orders
+            <a href="{{ route('admin.kitchen') }}" class="orders-shortcut">
+                Open kitchen dashboard
             </a>
         </header>
 
@@ -482,18 +509,22 @@
                 <div class="col-md-6 col-xl-4">
                     <article class="feature-card">
                         <div class="feature-card-top">
-                            <span class="feature-icon" aria-hidden="true">
+                            <span class="feature-icon kitchen-feature-icon" aria-hidden="true">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M6 3h9l4 4v14H6z" />
-                                    <path d="M15 3v5h5M9 12h7m-7 4h7m-7 4h4" />
+                                    <path d="M6 13h12v7H6z" />
+                                    <path d="M6 13a4 4 0 0 1-.2-8 5.1 5.1 0 0 1 8.7-1.6A4.4 4.4 0 1 1 18 13" />
+                                    <path d="M9 16v1m3-1v1m3-1v1" />
                                 </svg>
                             </span>
-                            <span class="feature-label">FULFILLMENT</span>
+                            <span class="feature-badges">
+                                <span class="feature-label">OPERATIONS</span>
+                                <span class="kitchen-order-count" id="kitchen-new-order-count" role="status" aria-live="polite">0 new</span>
+                            </span>
                         </div>
-                        <h3>Customer orders</h3>
-                        <p>Review incoming orders, check delivery details, and keep each order moving.</p>
-                        <a href="{{ route('admin.orders') }}" class="feature-action">
-                            View orders
+                        <h3>Kitchen &amp; Counter</h3>
+                        <p>Track live kitchen prep, counter orders, and fulfillment status updates in one place.</p>
+                        <a href="{{ route('admin.kitchen') }}" class="feature-action kitchen-feature-action">
+                            Open kitchen
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M5 12h14m-6-6 6 6-6 6" />
                             </svg>
@@ -503,6 +534,35 @@
             </div>
         </section>
     </main>
+    <script>
+        (() => {
+            const countBadge = document.getElementById('kitchen-new-order-count');
+            const source = new EventSource(@json(route('admin.kitchen.orders.stream', ['count_only' => 1])), { withCredentials: true });
+
+            source.addEventListener('orders.snapshot', (event) => {
+                try {
+                    const snapshot = JSON.parse(event.data);
+                    const count = Number(snapshot.new_order_count);
+                    if (!Number.isSafeInteger(count) || count < 0) {
+                        throw new Error('Invalid new order count in live snapshot.');
+                    }
+                    countBadge.textContent = `${count} new`;
+                    countBadge.removeAttribute('aria-label');
+                } catch (error) {
+                    countBadge.textContent = 'Count unavailable';
+                    countBadge.setAttribute('aria-label', error.message || 'Live order count unavailable');
+                }
+            });
+
+            source.onopen = () => {
+                countBadge.removeAttribute('aria-label');
+            };
+
+            source.onerror = () => {
+                countBadge.setAttribute('aria-label', 'Live order count reconnecting');
+            };
+        })();
+    </script>
 </body>
 
 </html>
