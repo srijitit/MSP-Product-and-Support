@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Models\OrderPaymentAudit;
+use App\Models\OrderStatusLog;
 use App\Services\OrderEmailDispatcher;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -34,12 +35,24 @@ class UpiPaymentVerificationController
             }
 
             $adminId = (int) $request->session()->get('admin_id');
+            $fromStatus = $lockedOrder->status;
             $lockedOrder->forceFill([
                 'payment_status' => 'verified',
                 'payment_verified_at' => now(),
                 'payment_verified_by_admin_id' => $adminId,
                 'status' => 'confirmed',
+                'status_version' => (int) $lockedOrder->status_version + 1,
             ])->save();
+
+            OrderStatusLog::create([
+                'order_id' => $lockedOrder->id,
+                'admin_id' => $adminId,
+                'from_status' => $fromStatus,
+                'to_status' => 'confirmed',
+                'action' => 'payment_verified',
+                'preparation_time' => $lockedOrder->preparation_time,
+                'status_version' => $lockedOrder->status_version,
+            ]);
 
             OrderPaymentAudit::create([
                 'order_id' => $lockedOrder->id,

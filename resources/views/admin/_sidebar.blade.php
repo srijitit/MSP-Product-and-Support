@@ -11,8 +11,8 @@
         flex: 0 0 282px;
         padding: 28px 22px;
         overflow-y: auto;
-        background: {{ config('brand.colors.primary') }};
-        color: {{ config('brand.colors.on_primary') }};
+        background: var(--bg-sidebar);
+        color: var(--theme-sidebar-text);
     }
 
     .admin-sidebar-brand {
@@ -42,7 +42,7 @@
     .admin-sidebar-tagline {
         display: block;
         margin-top: 4px;
-        color: rgba(255, 255, 255, 0.86);
+        color: var(--theme-sidebar-text);
         font-size: 0.73rem;
         line-height: 1.35;
     }
@@ -66,7 +66,7 @@
     .admin-sidebar-link {
         padding: 11px 12px;
         border-radius: 9px;
-        color: white;
+        color: var(--theme-sidebar-text);
         font-size: 0.88rem;
         font-weight: 700;
         text-decoration: none;
@@ -74,12 +74,12 @@
 
     .admin-sidebar-link:hover,
     .admin-sidebar-link:focus-visible {
-        background: rgba(255, 255, 255, 0.16);
-        color: white;
+        background: var(--theme-sidebar-hover);
+        color: var(--theme-sidebar-text);
     }
 
     .admin-sidebar-link:focus-visible {
-        outline: 3px solid {{ config('brand.colors.on_primary') }};
+        outline: 3px solid var(--theme-sidebar-text);
         outline-offset: 2px;
     }
 
@@ -90,7 +90,7 @@
         border: 1px solid rgba(255, 255, 255, 0.65);
         border-radius: 9px;
         background: transparent;
-        color: white;
+        color: var(--theme-sidebar-text);
         font-weight: 700;
     }
 

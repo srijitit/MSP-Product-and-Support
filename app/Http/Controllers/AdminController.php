@@ -4,13 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Models\Admin;
 use App\Models\Order;
+use App\Models\OrderStatusLog;
 use App\Models\StoreSetting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class AdminController extends Controller
 {
@@ -74,44 +78,111 @@ class AdminController extends Controller
         $request->validate([
             'status' => ['required', 'in:'.implode(',', Order::STATUSES)],
             'preparation_time' => 'nullable|integer|min:1|max:180',
+            'rejection_reason' => 'nullable|string|min:3|max:500',
+            'expected_status_version' => 'nullable|integer|min:0',
         ]);
 
-        if (
-            $order->payment_mode === 'upi'
-            && $order->payment_status !== 'verified'
-            && ! in_array($request->status, ['cancelled'], true)
-        ) {
+        if ($request->status === 'cancelled' && ! $request->filled('rejection_reason')) {
             if ($request->expectsJson()) {
                 return response()->json([
-                    'message' => 'Verify the UPI payment before moving this order into preparation or delivery.',
+                    'message' => 'A rejection reason is required.',
                 ], 422);
             }
 
-            return back()->withErrors([
-                'status' => 'Verify the UPI payment before moving this order into preparation or delivery.',
+            return back()->withErrors(['rejection_reason' => 'A rejection reason is required.']);
+        }
+
+        $adminId = (int) $request->session()->get('admin_id');
+
+        $result = DB::transaction(function () use ($request, $order, $adminId): array {
+            $lockedOrder = Order::query()->lockForUpdate()->findOrFail($order->id);
+
+            if ($request->filled('expected_status_version')
+                && (int) $request->expected_status_version !== (int) $lockedOrder->status_version
+            ) {
+                abort(409, 'This order changed while you were viewing it. Refresh and try again.');
+            }
+
+            $fromStatus = $lockedOrder->status;
+            $toStatus = (string) $request->status;
+            $allowed = [
+                'pending' => ['preparing', 'confirmed', 'cancelled', 'completed'],
+                'confirmed' => ['preparing', 'cancelled', 'completed'],
+                'pending_payment_verification' => ['preparing', 'out_for_delivery', 'cancelled'],
+                'preparing' => ['out_for_delivery', 'cancelled'],
+                'out_for_delivery' => ['delivered', 'cancelled'],
+                'delivered' => [],
+                'completed' => [],
+                'cancelled' => [],
+            ];
+
+            if (! in_array($toStatus, $allowed[$fromStatus] ?? [], true)) {
+                abort(409, "Order cannot move from {$fromStatus} to {$toStatus}.");
+            }
+
+            if (
+                $lockedOrder->payment_mode === 'upi'
+                && $lockedOrder->payment_status !== 'verified'
+                && $toStatus !== 'cancelled'
+            ) {
+                $message = 'Verify the UPI payment before moving this order into preparation or delivery.';
+                if ($request->expectsJson()) {
+                    abort(422, $message);
+                }
+                throw ValidationException::withMessages(['status' => $message]);
+            }
+
+            $preparationTime = $request->filled('preparation_time')
+                ? (int) $request->preparation_time
+                : $lockedOrder->preparation_time;
+
+            if ($toStatus === 'pending') {
+                $preparationTime = null;
+            }
+
+            $lockedOrder->forceFill([
+                'status' => $toStatus,
+                'preparation_time' => $preparationTime,
+                'rejection_reason' => $toStatus === 'cancelled'
+                    ? trim((string) $request->rejection_reason)
+                    : null,
+                'status_version' => (int) $lockedOrder->status_version + 1,
+            ])->save();
+
+            OrderStatusLog::create([
+                'order_id' => $lockedOrder->id,
+                'admin_id' => $adminId ?: null,
+                'from_status' => $fromStatus,
+                'to_status' => $toStatus,
+                'action' => $toStatus === 'cancelled'
+                    ? 'rejected'
+                    : ($fromStatus === 'pending' || $fromStatus === 'confirmed' ? 'accepted' : 'advanced'),
+                'reason' => $toStatus === 'cancelled'
+                    ? trim((string) $request->rejection_reason)
+                    : null,
+                'preparation_time' => $preparationTime,
+                'status_version' => $lockedOrder->status_version,
             ]);
-        }
 
-        $data = [
-            'status' => $request->status,
-        ];
+            Log::info('Restaurant order status action', [
+                'order_id' => $lockedOrder->id,
+                'admin_id' => $adminId ?: null,
+                'from_status' => $fromStatus,
+                'to_status' => $toStatus,
+                'status_version' => $lockedOrder->status_version,
+            ]);
 
-        if ($request->filled('preparation_time')) {
-            $data['preparation_time'] = (int) $request->preparation_time;
-        }
-
-        if ($request->status === 'pending') {
-            $data['preparation_time'] = null;
-        }
-
-        $order->update($data);
+            return [
+                'id' => $lockedOrder->id,
+                'status' => $lockedOrder->status,
+                'preparation_time' => $lockedOrder->preparation_time,
+                'status_version' => $lockedOrder->status_version,
+                'rejection_reason' => $lockedOrder->rejection_reason,
+            ];
+        });
 
         if ($request->expectsJson()) {
-            return response()->json([
-                'id' => $order->id,
-                'status' => $order->status,
-                'preparation_time' => $order->preparation_time,
-            ]);
+            return response()->json($result);
         }
 
         return redirect()->route('admin.kitchen')->with('success', 'Order status updated successfully.');
@@ -154,6 +225,14 @@ class AdminController extends Controller
             ],
             'merchant_payee_name' => ['nullable', 'string', 'max:100'],
             'upi_enabled' => ['nullable', 'boolean'],
+            'cod_enabled' => ['nullable', 'boolean'],
+            'cod_max_order_amount' => [
+                'nullable',
+                'numeric',
+                'decimal:0,2',
+                'min:0.01',
+                'max:99999999.99',
+            ],
             'banner_image' => [
                 'nullable',
                 'file',
@@ -161,6 +240,18 @@ class AdminController extends Controller
                 'max:2048',
             ],
         ]);
+        $validator->after(function ($validator) use ($request): void {
+            if ($request->boolean('cod_enabled')) {
+                $maximum = $request->input('cod_max_order_amount');
+
+                if (! is_numeric($maximum) || (float) $maximum <= 0) {
+                    $validator->errors()->add(
+                        'cod_max_order_amount',
+                        'Enter a positive maximum order amount before enabling Cash on Delivery.'
+                    );
+                }
+            }
+        });
         $validator->after(function ($validator) use ($request): void {
             if (
                 $request->boolean('upi_enabled')
@@ -238,6 +329,12 @@ class AdminController extends Controller
             'merchant_upi_id' => ($validated['merchant_upi_id'] ?? null) ?: null,
             'merchant_payee_name' => ($validated['merchant_payee_name'] ?? null) ?: null,
             'upi_enabled' => (bool) ($validated['upi_enabled'] ?? false),
+            'cod_enabled' => array_key_exists('cod_enabled', $validated)
+                ? (bool) $validated['cod_enabled']
+                : (bool) ($setting->cod_enabled ?? true),
+            'cod_max_order_amount' => isset($validated['cod_max_order_amount'])
+                ? number_format((float) $validated['cod_max_order_amount'], 2, '.', '')
+                : ($setting->cod_max_order_amount ?? '1000.00'),
         ]);
         $setting->save();
 

@@ -16,13 +16,13 @@
     <style>
         :root {
             color-scheme: light;
-            --brand-orange: {{ config('brand.colors.primary') }};
-            --brand-orange-dark: {{ config('brand.colors.secondary') }};
-            --ink: #172033;
-            --muted: #667085;
-            --line: #e8edf3;
-            --surface: #ffffff;
-            --page: #f6f8fb;
+            --brand-orange: var(--accent);
+            --brand-orange-dark: var(--accent-hover);
+            --ink: var(--text-primary);
+            --muted: var(--text-secondary);
+            --line: var(--border);
+            --surface: var(--bg-surface);
+            --page: var(--bg-app);
         }
 
         body {
@@ -164,7 +164,7 @@
             height: 8px;
             border-radius: 50%;
             background: var(--brand-orange);
-            box-shadow: 0 0 0 4px #ffedd5;
+            box-shadow: 0 0 0 4px var(--theme-primary-soft);
         }
 
         .dashboard-heading h1 {
@@ -187,10 +187,10 @@
             align-items: center;
             gap: 9px;
             padding: 11px 15px;
-            border: 1px solid #fed7aa;
+            border: 1px solid var(--theme-border);
             border-radius: 10px;
-            background: #fff7ed;
-            color: #c2410c;
+            background: var(--theme-primary-soft);
+            color: var(--theme-primary);
             font-size: 0.9rem;
             font-weight: 700;
             text-decoration: none;
@@ -198,9 +198,9 @@
         }
 
         .orders-shortcut:hover {
-            border-color: #fdba74;
-            background: #ffedd5;
-            color: #9a3412;
+            border-color: var(--theme-border);
+            background: var(--theme-surface-2);
+            color: var(--theme-primary-hover);
         }
 
         .orders-shortcut svg {
@@ -244,7 +244,7 @@
 
         .feature-card:hover {
             transform: translateY(-4px);
-            border-color: #fed7aa;
+            border-color: var(--theme-border);
             box-shadow: 0 14px 28px rgba(16, 24, 40, 0.09);
         }
 
@@ -261,10 +261,10 @@
             width: 54px;
             height: 54px;
             place-items: center;
-            border: 1px solid #ffedd5;
+            border: 1px solid var(--theme-border);
             border-radius: 15px;
-            background: #fff7ed;
-            color: var(--brand-orange-dark);
+            background: var(--theme-primary-soft);
+            color: var(--theme-primary);
         }
 
         .feature-icon svg {
@@ -273,14 +273,14 @@
         }
 
         .kitchen-feature-icon {
-            color: #9e1b22;
+            color: var(--theme-primary);
         }
 
         .feature-label {
             padding: 6px 9px;
             border-radius: 999px;
-            background: #f3f4f6;
-            color: #667085;
+            background: var(--theme-surface-2);
+            color: var(--text-secondary);
             font-size: 0.67rem;
             font-weight: 800;
             letter-spacing: 0.08em;
@@ -295,10 +295,10 @@
         .kitchen-order-count {
             min-width: 62px;
             padding: 6px 10px;
-            border: 1px solid #fed7aa;
+            border: 1px solid var(--theme-border);
             border-radius: 999px;
-            background: #fff7ed;
-            color: #9e1b22;
+            background: var(--theme-primary-soft);
+            color: var(--theme-primary);
             font-size: 0.75rem;
             font-weight: 850;
             text-align: center;
@@ -344,11 +344,11 @@
         }
 
         .kitchen-feature-action {
-            background: #a90c20;
+            background: var(--accent);
         }
 
         .feature-action.kitchen-feature-action:hover {
-            background: #8b091a;
+            background: var(--accent-hover);
         }
 
         .feature-action svg {

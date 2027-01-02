@@ -33,6 +33,8 @@ class BrandSettingsController extends Controller
                 'whatsapp_order_greeting' => $storeSetting->whatsapp_order_greeting
                     ?: StoreSetting::WHATSAPP_ORDER_GREETING_DEFAULT,
                 'upi_enabled' => (bool) $storeSetting->upi_enabled,
+                'cod_enabled' => (bool) $storeSetting->cod_enabled,
+                'cod_max_order_amount' => (float) $storeSetting->cod_max_order_amount,
             ];
         });
 

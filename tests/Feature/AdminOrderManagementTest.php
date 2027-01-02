@@ -2,6 +2,7 @@
 
 use App\Models\Admin;
 use App\Models\Order;
+use App\Models\OrderStatusLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -172,4 +173,79 @@ test('kitchen stream includes verified UPI payment timestamps', function () {
     expect($stream)->toContain('"payment_claimed_at":"'.$paymentClaimedAt->toIso8601String().'"')
         ->and($stream)->toContain('"payment_verified_at":"'.$paymentVerifiedAt->toIso8601String().'"')
         ->and($stream)->toContain('"payment_verified_by":"UPI Verified Admin"');
+});
+
+test('rejecting an order requires a reason and logs the status action', function () {
+    $admin = Admin::create([
+        'name' => 'Reject Admin',
+        'email' => 'reject-admin@example.com',
+        'password' => bcrypt('admin123'),
+    ]);
+    session(['admin_id' => $admin->id]);
+
+    $order = Order::create([
+        'customer_name' => 'Reject Customer',
+        'delivery_address' => 'No 9, Main Road',
+        'status' => 'pending',
+        'total' => 90,
+    ]);
+
+    $this->postJson('/admin/orders/'.$order->id.'/status', [
+        'status' => 'cancelled',
+        'expected_status_version' => 0,
+    ])->assertUnprocessable()
+        ->assertJsonPath('message', 'A rejection reason is required.');
+
+    $this->postJson('/admin/orders/'.$order->id.'/status', [
+        'status' => 'cancelled',
+        'rejection_reason' => 'Ingredient unavailable',
+        'expected_status_version' => 0,
+    ])->assertOk()
+        ->assertJsonPath('status', 'cancelled')
+        ->assertJsonPath('status_version', 1);
+
+    expect($order->fresh()->rejection_reason)->toBe('Ingredient unavailable');
+    $this->assertDatabaseHas('order_status_logs', [
+        'order_id' => $order->id,
+        'admin_id' => $admin->id,
+        'action' => 'rejected',
+        'to_status' => 'cancelled',
+    ]);
+});
+
+test('order status updates use optimistic locking and reject stale versions', function () {
+    $admin = Admin::create([
+        'name' => 'Lock Admin',
+        'email' => 'lock-admin@example.com',
+        'password' => bcrypt('admin123'),
+    ]);
+    session(['admin_id' => $admin->id]);
+
+    $order = Order::create([
+        'customer_name' => 'Locked Customer',
+        'delivery_address' => 'No 10, Main Road',
+        'status' => 'pending',
+        'total' => 110,
+        'status_version' => 3,
+    ]);
+
+    $this->postJson('/admin/orders/'.$order->id.'/status', [
+        'status' => 'preparing',
+        'preparation_time' => 15,
+        'expected_status_version' => 2,
+    ])->assertStatus(409)
+        ->assertJsonPath('message', 'This order changed while you were viewing it. Refresh and try again.');
+
+    expect($order->fresh()->status)->toBe('pending')
+        ->and((int) $order->fresh()->status_version)->toBe(3);
+
+    $this->postJson('/admin/orders/'.$order->id.'/status', [
+        'status' => 'preparing',
+        'preparation_time' => 15,
+        'expected_status_version' => 3,
+    ])->assertOk()
+        ->assertJsonPath('status', 'preparing')
+        ->assertJsonPath('status_version', 4);
+
+    expect(OrderStatusLog::where('order_id', $order->id)->count())->toBe(1);
 });

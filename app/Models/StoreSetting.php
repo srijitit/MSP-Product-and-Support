@@ -27,6 +27,8 @@ class StoreSetting extends Model
         'merchant_upi_id',
         'merchant_payee_name',
         'upi_enabled',
+        'cod_enabled',
+        'cod_max_order_amount',
     ];
 
     public static function current(): self
@@ -46,6 +48,8 @@ class StoreSetting extends Model
             'merchant_upi_id' => null,
             'merchant_payee_name' => null,
             'upi_enabled' => false,
+            'cod_enabled' => true,
+            'cod_max_order_amount' => '1000.00',
         ]);
     }
 
@@ -53,6 +57,8 @@ class StoreSetting extends Model
     {
         return [
             'upi_enabled' => 'boolean',
+            'cod_enabled' => 'boolean',
+            'cod_max_order_amount' => 'decimal:2',
         ];
     }
 }

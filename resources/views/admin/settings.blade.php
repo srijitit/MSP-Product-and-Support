@@ -270,6 +270,39 @@
                         <small class="text-muted">Supports {brand} and {order_id}; order ID, items, total, and payment mode are appended automatically.</small>
                     </div>
 
+                    <h2 class="h5 mt-5 mb-3">Cash on Delivery</h2>
+                    <p class="text-muted">Allow customers to pay cash when their order arrives, up to the configured grand-total limit.</p>
+                    <div class="form-check form-switch mb-3">
+                        <input type="hidden" name="cod_enabled" value="0">
+                        <input
+                            id="cod_enabled"
+                            name="cod_enabled"
+                            type="checkbox"
+                            value="1"
+                            class="form-check-input"
+                            role="switch"
+                            {{ old('cod_enabled', $brandSettings->cod_enabled ?? true) ? 'checked' : '' }}
+                        >
+                        <label class="form-check-label fw-bold" for="cod_enabled">Enable Cash on Delivery at customer checkout</label>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label" for="cod_max_order_amount">Maximum COD order amount (₹)</label>
+                        <input
+                            id="cod_max_order_amount"
+                            name="cod_max_order_amount"
+                            type="number"
+                            min="0.01"
+                            max="99999999.99"
+                            step="0.01"
+                            inputmode="decimal"
+                            required
+                            value="{{ old('cod_max_order_amount', $brandSettings->cod_max_order_amount ?? '1000.00') }}"
+                            class="form-control"
+                            aria-describedby="cod-max-help"
+                        >
+                        <small class="text-muted" id="cod-max-help">COD is available when the full order total, including delivery, does not exceed this amount.</small>
+                    </div>
+
                     <h2 class="h5 mt-5 mb-3">Direct UPI payments</h2>
                     <p class="text-muted">Enter the merchant VPA printed on the payment QR. UPI is off until enabled; orders remain pending until an administrator checks and verifies the received transaction.</p>
                     <div class="mb-4">

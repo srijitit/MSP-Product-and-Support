@@ -54,13 +54,32 @@ test('kitchen staff can view the live dashboard and receive an order snapshot', 
         'total' => 275,
     ]);
 
-    $this->get('/admin/kitchen')
+    $response = $this->get('/admin/kitchen')
         ->assertOk()
         ->assertSee('New Orders')
         ->assertSee('Preparing')
         ->assertSee('Out for Delivery')
         ->assertSee('Completed / Cancelled')
-        ->assertSee('Enable sound alerts');
+        ->assertSee('Enable sound alerts')
+        ->assertSee('Keep screen awake')
+        ->assertSee('Print KOT')
+        ->assertSee('Cash to Collect')
+        ->assertSee("printType === 'kot'", false)
+        ->assertSee('size: 80mm auto', false)
+        ->assertSee('size: 58mm auto', false)
+        ->assertSee('Kitchen Order Ticket preview')
+        ->assertSee('kot-ticket-token', false)
+        ->assertSee('kot-ticket-bengali', false)
+        ->assertSee('kot-roll-width', false)
+        ->assertSee('data-kot-print-count', false)
+        ->assertSee("localStorage.getItem('msp-kot-print-counts')", false)
+        ->assertSee('body[data-print-type="kot"] > :not(#kot-modal-backdrop)', false)
+        ->assertDontSee('body[data-print-type="kot"] .customer-contact', false)
+        ->assertDontSee('body[data-print-type="kot"] .delivery-address', false);
+
+    $response->assertSee('msp-admin-theme', false)
+        ->assertSee('data-theme', false)
+        ->assertSee('msp-theme-switcher', false);
 
     $response = $this->get('/admin/kitchen/orders/stream');
     $response->assertOk()
@@ -212,9 +231,9 @@ test('owner dashboard kitchen card points to the shared kitchen route', function
     expect(substr_count($response->getContent(), 'col-md-6 col-xl-4'))->toBe(3)
         ->and($response->getContent())->not->toContain('Customer orders')
         ->and($response->getContent())->not->toContain('View customer orders')
-        ->and($response->getContent())->toContain('#9e1b22')
-        ->and($response->getContent())->toContain('#a90c20')
-        ->and($response->getContent())->toContain('#8b091a')
+        ->and($response->getContent())->toContain('--bg-sidebar: #a90c20')
+        ->and($response->getContent())->toContain('--accent-hover: #8b091a')
+        ->and($response->getContent())->toContain('--text-primary: #ecfdf5')
         ->and($response->getContent())->toContain('kitchen-new-order-count')
         ->and($response->getContent())->toContain('orders.snapshot');
 });

@@ -37,7 +37,9 @@ class Order extends Model
         'notes',
         'total',
         'status',
+        'rejection_reason',
         'preparation_time',
+        'status_version',
         'payment_mode',
         'payment_status',
         'idempotency_key',
@@ -57,6 +59,7 @@ class Order extends Model
 
     protected $hidden = [
         'customer_email',
+        'rejection_reason',
         'idempotency_key',
         'request_fingerprint',
         'payment_confirmation_token_hash',

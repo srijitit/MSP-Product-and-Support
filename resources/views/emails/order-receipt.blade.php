@@ -45,6 +45,11 @@
                 ₹{{ number_format($tax['tax_amount'], 2) }}
             </p>
         @endforeach
+        @if($order->payment_mode === 'cash_on_delivery')
+            <p style="margin:16px 0 0;padding:12px;border:2px solid #15803d;background:#f0fdf4;color:#14532d;text-align:right;font-size:18px;font-weight:bold">
+                Cash to Collect: ₹{{ number_format($order->total, 2) }}
+            </p>
+        @endif
         <p style="margin:16px 0 0;text-align:right;font-size:18px;font-weight:bold">
             Total: ₹{{ number_format($order->total, 2) }}
         </p>

@@ -1,6 +1,7 @@
 <?php
 
 use App\Jobs\SendOrderReceiptEmail;
+use App\Mail\OrderReceipt;
 use App\Models\Admin;
 use App\Models\Category;
 use App\Models\Menu;
@@ -77,6 +78,130 @@ test('customer can place an order', function () {
         ->assertJsonPath('items.0.name', 'Lemon Tea')
         ->assertJsonPath('payment_mode', 'cash_on_delivery')
         ->assertJsonPath('total', 48.5);
+});
+
+test('COD accepts an order exactly at the cap and rejects one rupee over it', function () {
+    $category = Category::create([
+        'name' => 'COD cap meals',
+        'description' => 'Cap checks',
+        'status' => true,
+    ]);
+    $atCapMenu = Menu::create([
+        'category_id' => $category->id,
+        'name' => 'At cap meal',
+        'price' => 960,
+        'is_available' => true,
+        'is_active' => true,
+        'is_visible' => true,
+    ]);
+    $overCapMenu = Menu::create([
+        'category_id' => $category->id,
+        'name' => 'Over cap meal',
+        'price' => 961,
+        'is_available' => true,
+        'is_active' => true,
+        'is_visible' => true,
+    ]);
+    StoreSetting::create([
+        'cod_enabled' => true,
+        'cod_max_order_amount' => '1000.00',
+    ]);
+    $payload = [
+        'customer_name' => 'COD Cap Customer',
+        'delivery_address' => '1 Main Road',
+        'payment_mode' => 'cash_on_delivery',
+        'items' => [['menu_id' => $atCapMenu->id, 'quantity' => 1]],
+    ];
+
+    $this->withHeaders([
+        'Idempotency-Key' => '3d9deaa2-2498-4be9-8c48-3c83c9117840',
+    ])->postJson('/api/orders', $payload)
+        ->assertCreated()
+        ->assertJsonPath('total', 1000)
+        ->assertJsonPath('payment_mode', 'cash_on_delivery');
+
+    $payload['items'][0]['menu_id'] = $overCapMenu->id;
+    $this->withHeaders([
+        'Idempotency-Key' => '4d9deaa2-2498-4be9-8c48-3c83c9117840',
+    ])->postJson('/api/orders', $payload)
+        ->assertStatus(400)
+        ->assertJsonPath('code', 'COD_MAX_AMOUNT_EXCEEDED')
+        ->assertJsonPath('error.code', 'COD_MAX_AMOUNT_EXCEEDED');
+
+    expect(Order::query()->count())->toBe(1);
+});
+
+test('server rejects COD orders when COD is disabled', function () {
+    $category = Category::create([
+        'name' => 'COD disabled meals',
+        'description' => 'Disabled COD check',
+        'status' => true,
+    ]);
+    $menu = Menu::create([
+        'category_id' => $category->id,
+        'name' => 'COD disabled meal',
+        'price' => 100,
+        'is_available' => true,
+        'is_active' => true,
+        'is_visible' => true,
+    ]);
+    StoreSetting::create([
+        'cod_enabled' => false,
+        'cod_max_order_amount' => '1000.00',
+    ]);
+
+    $this->withHeaders([
+        'Idempotency-Key' => '5d9deaa2-2498-4be9-8c48-3c83c9117840',
+    ])->postJson('/api/orders', [
+        'customer_name' => 'COD Disabled Customer',
+        'delivery_address' => '2 Main Road',
+        'payment_mode' => 'cash_on_delivery',
+        'items' => [['menu_id' => $menu->id, 'quantity' => 1]],
+    ])->assertStatus(400)
+        ->assertJsonPath('code', 'COD_DISABLED')
+        ->assertJsonPath('error.code', 'COD_DISABLED');
+
+    expect(Order::query()->count())->toBe(0);
+});
+
+test('server rejects zero and negative grand-total orders', function () {
+    $category = Category::create([
+        'name' => 'Invalid total meals',
+        'description' => 'Invalid total checks',
+        'status' => true,
+    ]);
+    $zeroTotalMenu = Menu::create([
+        'category_id' => $category->id,
+        'name' => 'Zero total meal',
+        'price' => -40,
+        'is_available' => true,
+        'is_active' => true,
+        'is_visible' => true,
+    ]);
+    $negativeTotalMenu = Menu::create([
+        'category_id' => $category->id,
+        'name' => 'Negative total meal',
+        'price' => -41,
+        'is_available' => true,
+        'is_active' => true,
+        'is_visible' => true,
+    ]);
+
+    foreach ([$zeroTotalMenu, $negativeTotalMenu] as $index => $menu) {
+        $this->withHeaders([
+            'Idempotency-Key' => $index === 0
+                ? '6d9deaa2-2498-4be9-8c48-3c83c9117840'
+                : '7d9deaa2-2498-4be9-8c48-3c83c9117840',
+        ])->postJson('/api/orders', [
+            'customer_name' => 'Invalid Total Customer',
+            'delivery_address' => '3 Main Road',
+            'payment_mode' => 'cash_on_delivery',
+            'items' => [['menu_id' => $menu->id, 'quantity' => 1]],
+        ])->assertStatus(400)
+            ->assertJsonPath('code', 'INVALID_ORDER_TOTAL');
+    }
+
+    expect(Order::query()->count())->toBe(0);
 });
 
 test('UPI orders use catalog prices, include delivery, and are idempotent', function () {
@@ -349,4 +474,6 @@ test('order receipt email is queued and GST rates are snapshotted without exposi
         ->and(Order::query()->first()->items()->first()->gst_rate)->toBe('18.00');
 
     Queue::assertPushedOn('emails', SendOrderReceiptEmail::class);
+    expect((new OrderReceipt(Order::query()->firstOrFail()))->render())
+        ->toContain('Cash to Collect: ₹158.00');
 });

@@ -11,6 +11,7 @@ use App\Services\OrderEmailDispatcher;
 use App\Services\OrderPricingService;
 use App\Services\UpiPaymentUri;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -67,7 +68,7 @@ class OrderApiController extends Controller
                 $pricingService,
                 $upiPaymentUri,
                 &$wasCreated,
-            ): Order {
+            ) {
                 $existing = Order::query()
                     ->where('idempotency_key', $idempotencyKey)
                     ->lockForUpdate()
@@ -82,6 +83,35 @@ class OrderApiController extends Controller
                 }
 
                 $storeSettings = StoreSetting::current();
+                $pricing = $pricingService->price($validated['items']);
+                if ($pricing['total_paise'] <= 0) {
+                    return $this->paymentEligibilityError(
+                        'INVALID_ORDER_TOTAL',
+                        'The order total must be greater than ₹0.00.'
+                    );
+                }
+
+                if ($validated['payment_mode'] === 'cash_on_delivery') {
+                    if (! $storeSettings->cod_enabled) {
+                        return $this->paymentEligibilityError(
+                            'COD_DISABLED',
+                            'Cash on Delivery is not currently available. Please choose Direct UPI payment.'
+                        );
+                    }
+
+                    $codMaximumPaise = (int) round(
+                        (float) $storeSettings->cod_max_order_amount * 100
+                    );
+                    if ($pricing['total_paise'] > $codMaximumPaise) {
+                        return $this->paymentEligibilityError(
+                            'COD_MAX_AMOUNT_EXCEEDED',
+                            'Cash on Delivery is available only for orders up to ₹'
+                                .number_format($codMaximumPaise / 100, 2, '.', '')
+                                .'. Please choose Direct UPI payment.'
+                        );
+                    }
+                }
+
                 if (
                     $validated['payment_mode'] === 'upi'
                     && (
@@ -95,7 +125,6 @@ class OrderApiController extends Controller
                     ]);
                 }
 
-                $pricing = $pricingService->price($validated['items']);
                 $order = Order::create([
                     'customer_name' => $validated['customer_name'],
                     'customer_email' => $validated['customer_email'] ?? null,
@@ -152,6 +181,9 @@ class OrderApiController extends Controller
 
                 return $order->load('items.menu');
             });
+            if ($order instanceof JsonResponse) {
+                return $order;
+            }
         } catch (QueryException $exception) {
             if (
                 ! in_array((string) $exception->getCode(), ['23000', '23505'], true)
@@ -234,5 +266,17 @@ class OrderApiController extends Controller
         $order->load('items.menu');
 
         return response()->json($order);
+    }
+
+    private function paymentEligibilityError(string $code, string $message): JsonResponse
+    {
+        return response()->json([
+            'message' => $message,
+            'code' => $code,
+            'error' => [
+                'code' => $code,
+                'message' => $message,
+            ],
+        ], 400);
     }
 }

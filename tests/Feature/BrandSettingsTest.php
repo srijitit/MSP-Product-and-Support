@@ -26,7 +26,7 @@ test('public brand settings endpoint returns cached MSP metadata', function () {
             'support_phone' => '+919876543210',
             'display_phone' => '+91 98765 43210',
         ])
-        ->assertHeader('Cache-Control', 'public, max-age=300, s-maxage=300, stale-while-revalidate=60');
+        ->assertHeader('Cache-Control', 'max-age=300, public, s-maxage=300, stale-while-revalidate=60');
 
     expect($response->headers->get('ETag'))->not->toBeNull();
 });
@@ -175,6 +175,51 @@ test('admin can configure UPI and the public endpoint exposes only its enablemen
         ->and(StoreSetting::query()->first()->upi_enabled)->toBeTrue();
 });
 
+test('admin can configure COD availability and maximum grand total', function () {
+    $admin = Admin::create([
+        'name' => 'COD Settings Admin',
+        'email' => 'cod-settings@example.com',
+        'password' => bcrypt('securepass'),
+    ]);
+
+    $this->withSession(['admin_id' => $admin->id])
+        ->post('/admin/settings', [
+            'cod_enabled' => '1',
+            'cod_max_order_amount' => '1500.00',
+        ])
+        ->assertRedirect('/admin/settings');
+
+    $this->getJson('/api/brand-settings')
+        ->assertOk()
+        ->assertJsonPath('cod_enabled', true)
+        ->assertJsonPath('cod_max_order_amount', 1500);
+
+    expect(StoreSetting::query()->first()->cod_enabled)->toBeTrue()
+        ->and((float) StoreSetting::query()->first()->cod_max_order_amount)->toBe(1500.0);
+});
+
+test('COD cannot be enabled with a missing or invalid maximum amount', function () {
+    $admin = Admin::create([
+        'name' => 'Invalid COD Settings Admin',
+        'email' => 'invalid-cod-settings@example.com',
+        'password' => bcrypt('securepass'),
+    ]);
+
+    $this->withSession(['admin_id' => $admin->id])
+        ->from('/admin/settings')
+        ->post('/admin/settings', [
+            'cod_enabled' => '1',
+        ])
+        ->assertSessionHasErrors('cod_max_order_amount');
+
+    $this->from('/admin/settings')
+        ->post('/admin/settings', [
+            'cod_enabled' => '1',
+            'cod_max_order_amount' => '1000.001',
+        ])
+        ->assertSessionHasErrors('cod_max_order_amount');
+});
+
 test('UPI cannot be enabled with an invalid VPA or without a payee name', function () {
     $admin = Admin::create([
         'name' => 'Invalid UPI Settings Admin',
@@ -228,6 +273,8 @@ test('brand settings page requires an admin session', function () {
         ->assertSee('whatsapp_number')
         ->assertSee('whatsapp_support_greeting')
         ->assertSee('whatsapp_order_greeting')
+        ->assertSee('cod_enabled')
+        ->assertSee('cod_max_order_amount')
         ->assertSee('MSP PRODUCTS & PUBLISHING');
 });
 
